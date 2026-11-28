@@ -1,0 +1,1955 @@
+{
+  "format_version": 1,
+  "scope": "Synthetic StudyBot marker Replays on Fargate with the real agent image and Supervisor; compacted from captured API responses and measurements.",
+  "context": {
+    "profile": "evalve",
+    "region": "us-east-1",
+    "cluster": "evalve",
+    "image": "834731905028.dkr.ecr.us-east-1.amazonaws.com/evalve-agent-images@sha256:855ae85ff45c7b67972c72c12e3d815db000a9c70d15afe49fd4635bb8637686",
+    "log_group": "/evalve/loop-task",
+    "subnet": "subnet-05dfbc81bba86ed5c",
+    "security_group": "sg-0cb1c81bea51aeab8"
+  },
+  "tasks": [
+    {
+      "label": "filesystem",
+      "arn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/5b9d0ae0cea64d389425bfa8eed0e85f",
+      "submitted_epoch": 1795900813.843779,
+      "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-filesystem-fb47c8dd:1",
+      "result": {
+        "taskArn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/5b9d0ae0cea64d389425bfa8eed0e85f",
+        "lastStatus": "STOPPED",
+        "createdAt": "2026-11-28T13:20:14.949000-08:00",
+        "pullStartedAt": "2026-11-28T13:20:26.417000-08:00",
+        "pullStoppedAt": "2026-11-28T13:20:40.538000-08:00",
+        "startedAt": "2026-11-28T13:20:42.457000-08:00",
+        "stoppingAt": "2026-11-28T13:20:52.953000-08:00",
+        "stoppedAt": "2026-11-28T13:21:16.283000-08:00",
+        "stopCode": "EssentialContainerExited",
+        "stoppedReason": "Essential container in task exited",
+        "containers": [
+          {
+            "name": "loop-task",
+            "exitCode": 0,
+            "reason": null,
+            "lastStatus": "STOPPED"
+          }
+        ]
+      }
+    },
+    {
+      "label": "user-override",
+      "arn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/fc9e223c68bb44a1b3ba493d4feb99c0",
+      "submitted_epoch": 1795900815.960958,
+      "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-user-override-fb47c8dd:1",
+      "result": {
+        "taskArn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/fc9e223c68bb44a1b3ba493d4feb99c0",
+        "lastStatus": "STOPPED",
+        "createdAt": "2026-11-28T13:20:17.012000-08:00",
+        "pullStartedAt": "2026-11-28T13:20:35.804000-08:00",
+        "pullStoppedAt": "2026-11-28T13:20:39.739000-08:00",
+        "startedAt": "2026-11-28T13:20:42.025000-08:00",
+        "stoppingAt": "2026-11-28T13:20:52.474000-08:00",
+        "stoppedAt": "2026-11-28T13:21:05.672000-08:00",
+        "stopCode": "EssentialContainerExited",
+        "stoppedReason": "Essential container in task exited",
+        "containers": [
+          {
+            "name": "loop-task",
+            "exitCode": 0,
+            "reason": null,
+            "lastStatus": "STOPPED"
+          }
+        ]
+      }
+    },
+    {
+      "label": "idle",
+      "arn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/7f000255adf243fcb60d284d69b3eb17",
+      "submitted_epoch": 1795901004.751961,
+      "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-idle-fb47c8dd:1",
+      "result": {
+        "taskArn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/7f000255adf243fcb60d284d69b3eb17",
+        "lastStatus": "STOPPED",
+        "createdAt": "2026-11-28T13:23:26.050000-08:00",
+        "pullStartedAt": "2026-11-28T13:23:39.465000-08:00",
+        "pullStoppedAt": "2026-11-28T13:23:53.068000-08:00",
+        "startedAt": "2026-11-28T13:23:55.168000-08:00",
+        "stoppingAt": "2026-11-28T13:24:20.633000-08:00",
+        "stoppedAt": "2026-11-28T13:24:47.267000-08:00",
+        "stopCode": "EssentialContainerExited",
+        "stoppedReason": "Essential container in task exited",
+        "containers": [
+          {
+            "name": "loop-task",
+            "exitCode": 0,
+            "reason": null,
+            "lastStatus": "STOPPED"
+          }
+        ]
+      }
+    },
+    {
+      "label": "missing-supervisor",
+      "arn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/51f4356273bc433ab77da4fc17e4402f",
+      "submitted_epoch": 1795907181.8295512,
+      "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-missing-supervisor-fb47c8dd:1",
+      "result": {
+        "taskArn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/51f4356273bc433ab77da4fc17e4402f",
+        "lastStatus": "STOPPED",
+        "createdAt": "2026-11-28T15:06:23.384000-08:00",
+        "pullStartedAt": "2026-11-28T15:06:42.405000-08:00",
+        "pullStoppedAt": "2026-11-28T15:06:45.605000-08:00",
+        "startedAt": "2026-11-28T15:06:46.975000-08:00",
+        "stoppingAt": "2026-11-28T15:06:57.011000-08:00",
+        "stoppedAt": "2026-11-28T15:07:13.828000-08:00",
+        "stopCode": "EssentialContainerExited",
+        "stoppedReason": "Essential container in task exited",
+        "containers": [
+          {
+            "name": "loop-task",
+            "exitCode": 2,
+            "reason": null,
+            "lastStatus": "STOPPED"
+          }
+        ]
+      }
+    },
+    {
+      "label": "failed-pull",
+      "arn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/3e0043ab5b5b4120b07c358ec0d3c576",
+      "submitted_epoch": 1795907184.237737,
+      "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-failed-pull-fb47c8dd:1",
+      "result": {
+        "taskArn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/3e0043ab5b5b4120b07c358ec0d3c576",
+        "lastStatus": "STOPPED",
+        "createdAt": "2026-11-28T15:06:25.271000-08:00",
+        "pullStartedAt": "2026-11-28T15:06:42.414000-08:00",
+        "pullStoppedAt": "2026-11-28T15:06:42.419000-08:00",
+        "startedAt": null,
+        "stoppingAt": "2026-11-28T15:07:53.833000-08:00",
+        "stoppedAt": "2026-11-28T15:08:08.189000-08:00",
+        "stopCode": "TaskFailedToStart",
+        "stoppedReason": "CannotPullContainerError: pull image manifest has been retried 7 time(s): failed to resolve ref 834731905028.dkr.ecr.us-east-1.amazonaws.com/evalve-agent-images@sha256:0000000000000000000000000000000000000000000000000000000000000000: 834731905028.dkr.ecr.us-east-1.amazonaws.com/evalve-agent-images@sha256:0000000000000000000000000000000000000000000000000000000000000000: not found",
+        "containers": [
+          {
+            "name": "loop-task",
+            "exitCode": null,
+            "reason": null,
+            "lastStatus": "STOPPED"
+          }
+        ]
+      }
+    },
+    {
+      "label": "replay",
+      "arn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/dbea4a42c04f4003a10610d9c6e8cc64",
+      "submitted_epoch": 1795907404.816181,
+      "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-replay-fb47c8dd:1",
+      "result": {
+        "taskArn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/dbea4a42c04f4003a10610d9c6e8cc64",
+        "lastStatus": "STOPPED",
+        "createdAt": "2026-11-28T15:10:06.083000-08:00",
+        "pullStartedAt": "2026-11-28T15:10:18.256000-08:00",
+        "pullStoppedAt": "2026-11-28T15:10:21.338000-08:00",
+        "startedAt": "2026-11-28T15:10:22.810000-08:00",
+        "stoppingAt": "2026-11-28T15:12:50.051000-08:00",
+        "stoppedAt": "2026-11-28T15:13:28.102000-08:00",
+        "stopCode": "UserInitiated",
+        "stoppedReason": "sc530 real Replay check cleanup",
+        "containers": [
+          {
+            "name": "loop-task",
+            "exitCode": 0,
+            "reason": null,
+            "lastStatus": "STOPPED"
+          }
+        ]
+      }
+    },
+    {
+      "label": "measured",
+      "arn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/971ae9d5642f4a7991d5b07c3eee9d1d",
+      "submitted_epoch": 1795907889.7669828,
+      "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-measured-fb47c8dd:1",
+      "result": {
+        "taskArn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/971ae9d5642f4a7991d5b07c3eee9d1d",
+        "lastStatus": "STOPPED",
+        "createdAt": "2026-11-28T15:18:11.069000-08:00",
+        "pullStartedAt": "2026-11-28T15:18:30.561000-08:00",
+        "pullStoppedAt": "2026-11-28T15:18:34.258000-08:00",
+        "startedAt": "2026-11-28T15:18:35.792000-08:00",
+        "stoppingAt": "2026-11-28T15:27:16.602000-08:00",
+        "stoppedAt": "2026-11-28T15:27:56.474000-08:00",
+        "stopCode": "UserInitiated",
+        "stoppedReason": "sc530 active-worker SIGTERM check",
+        "containers": [
+          {
+            "name": "loop-task",
+            "exitCode": 0,
+            "reason": null,
+            "lastStatus": "STOPPED"
+          }
+        ]
+      }
+    },
+    {
+      "label": "killed-worker",
+      "arn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/e948f3a8c20c4e30a889b1f9e9c9cbc9",
+      "submitted_epoch": 1795908783.545872,
+      "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-killed-worker-fb47c8dd:1",
+      "result": {
+        "taskArn": "arn:aws:ecs:us-east-1:834731905028:task/evalve/e948f3a8c20c4e30a889b1f9e9c9cbc9",
+        "lastStatus": "STOPPED",
+        "createdAt": "2026-11-28T15:33:04.835000-08:00",
+        "pullStartedAt": "2026-11-28T15:33:15.909000-08:00",
+        "pullStoppedAt": "2026-11-28T15:33:26.330000-08:00",
+        "startedAt": "2026-11-28T15:33:28.301000-08:00",
+        "stoppingAt": "2026-11-28T15:34:57.089000-08:00",
+        "stoppedAt": "2026-11-28T15:36:03.747000-08:00",
+        "stopCode": "UserInitiated",
+        "stoppedReason": "sc530 claimed-worker graceful drain check",
+        "containers": [
+          {
+            "name": "loop-task",
+            "exitCode": 0,
+            "reason": null,
+            "lastStatus": "STOPPED"
+          }
+        ]
+      }
+    }
+  ],
+  "runs": [
+    {
+      "id": "01a2246c-3873-7383-9956-a398f7367176",
+      "kind": "single",
+      "created_epoch": 1795907402.108719,
+      "jobs": [
+        {
+          "id": "01a2246c-3884-7651-b190-20e87f0152e3",
+          "worker_id": "01a2246c-3bea-70f4-a3ee-954cfab9de22"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:10:01.843076Z",
+        "ended_at": "2026-11-28T23:10:41.850191Z",
+        "error": null
+      },
+      "finished_epoch": 1795907443.983391,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a2246c-ecf0-71aa-9d61-1c3593182026",
+      "kind": "parallel-ten",
+      "created_epoch": 1795907448.1596138,
+      "jobs": [
+        {
+          "id": "01a2246c-ecf3-70f3-b75f-18ac28114475",
+          "worker_id": "01a2246c-efc9-7429-a124-1315fda2cdc9"
+        },
+        {
+          "id": "01a2246c-ecf3-70f3-b75f-18ab7455a1e8",
+          "worker_id": "01a2246c-f11b-75e1-9880-5833b669abc2"
+        },
+        {
+          "id": "01a2246c-ecf3-70f3-b75f-18aa5e28a953",
+          "worker_id": "01a2246c-f263-76df-85b0-e2e0d89731f6"
+        },
+        {
+          "id": "01a2246c-ecf3-70f3-b75f-18a9b679c331",
+          "worker_id": "01a2246c-f3b3-732f-8abb-022e7e149fd0"
+        },
+        {
+          "id": "01a2246c-ecf3-70f3-b75f-18a8a2ce6632",
+          "worker_id": "01a2246c-f500-73a9-95cd-8b40b19eaa7e"
+        },
+        {
+          "id": "01a2246c-ecf3-70f3-b75f-18a78b5f27b6",
+          "worker_id": "01a2246c-f646-7124-b09f-03aaf37222a7"
+        },
+        {
+          "id": "01a2246c-ecf3-70f3-b75f-18a6063d8d89",
+          "worker_id": "01a2246c-f795-7468-8c66-a968e863c9bc"
+        },
+        {
+          "id": "01a2246c-ecf3-70f3-b75f-18a5c6ebbce5",
+          "worker_id": "01a2246c-f8e6-7741-8588-43e3c611751d"
+        },
+        {
+          "id": "01a2246c-ecf2-77a6-abb9-00e07102cd80",
+          "worker_id": "01a2246c-fa33-712c-8838-d8b5ffc5b00e"
+        },
+        {
+          "id": "01a2246c-ecf2-77a6-abb9-00df4454c6eb",
+          "worker_id": "01a2246c-fb7d-74fd-ba81-245eb8fff1f4"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 10,
+          "failed": 0,
+          "canceled": 0,
+          "total": 10
+        },
+        "started_at": "2026-11-28T23:10:48.048144Z",
+        "ended_at": "2026-11-28T23:12:35.686004Z",
+        "error": null
+      },
+      "finished_epoch": 1795907560.3437288,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 10,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 10,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22473-961c-7271-b81a-c64f21f04486",
+      "kind": "measured-parallel",
+      "created_epoch": 1795907884.664832,
+      "jobs": [
+        {
+          "id": "01a22473-9620-76fd-84d0-44d7fc5aff90",
+          "worker_id": "01a22473-98d9-720b-87d8-cc4137616c77"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44d6be89fe18",
+          "worker_id": "01a22473-9a2a-74ae-9749-d455669abef5"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44d5f8a0a5af",
+          "worker_id": "01a22473-9b7b-7515-ac11-f56a91b85bdb"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44d447149c65",
+          "worker_id": "01a22473-9cca-74bb-b37c-8037972bbaf2"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44d383f8e651",
+          "worker_id": "01a22473-9e15-7067-a442-d3b10750d4b3"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44d2d9e18514",
+          "worker_id": "01a22473-9f5b-7377-b7f7-8f2309853493"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44d1d0cf4478",
+          "worker_id": "01a22473-a0d5-776e-bfcd-76e12681fa57"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44d02eed0c61",
+          "worker_id": "01a22473-a21b-703c-99ed-ae0057d6c4fb"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44cf1a6589a3",
+          "worker_id": "01a22473-a365-72f3-8579-52c6b7642c92"
+        },
+        {
+          "id": "01a22473-9620-76fd-84d0-44cec974086f",
+          "worker_id": "01a22473-a4bf-738e-8181-8eebe5e6786f"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 10,
+          "failed": 0,
+          "canceled": 0,
+          "total": 10
+        },
+        "started_at": "2026-11-28T23:18:04.572983Z",
+        "ended_at": "2026-11-28T23:20:26.236941Z",
+        "error": null
+      },
+      "finished_epoch": 1795908030.5185301,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 10,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 10,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22475-f503-7724-8a8b-2aa807b22223",
+      "kind": "orphan-1",
+      "created_epoch": 1795908040.019039,
+      "jobs": [
+        {
+          "id": "01a22475-f507-72c1-86b3-7cafbebca131",
+          "worker_id": "01a22475-f7b2-72ab-bdd3-497adfe4f1c8"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:20:39.939520Z",
+        "ended_at": "2026-11-28T23:20:52.802387Z",
+        "error": null
+      },
+      "finished_epoch": 1795908053.2216058,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22476-3341-73c1-9c51-ca96c9f07282",
+      "kind": "orphan-2",
+      "created_epoch": 1795908055.949051,
+      "jobs": [
+        {
+          "id": "01a22476-3345-7792-91bb-1f848df44bf7",
+          "worker_id": "01a22476-35e5-70a6-8190-96655a5a0beb"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:20:55.873325Z",
+        "ended_at": "2026-11-28T23:21:11.185067Z",
+        "error": null
+      },
+      "finished_epoch": 1795908074.286347,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22476-883b-7310-bb75-fa2199556104",
+      "kind": "sequential-1",
+      "created_epoch": 1795908077.697498,
+      "jobs": [
+        {
+          "id": "01a22476-883e-73fc-952f-f4c3b4569257",
+          "worker_id": "01a22476-8ae0-74c9-87f9-c579a517bb0e"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:21:17.627680Z",
+        "ended_at": "2026-11-28T23:21:30.474698Z",
+        "error": null
+      },
+      "finished_epoch": 1795908090.745591,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22476-c5f1-72ec-a38d-1e7a8c8c9d99",
+      "kind": "sequential-2",
+      "created_epoch": 1795908093.5039418,
+      "jobs": [
+        {
+          "id": "01a22476-c5f6-7329-ba45-797cf87d3dc7",
+          "worker_id": "01a22476-c8a5-7428-a35d-c8bd8c3195b7"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:21:33.425241Z",
+        "ended_at": "2026-11-28T23:21:45.791176Z",
+        "error": null
+      },
+      "finished_epoch": 1795908106.501802,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22477-0365-76c7-b779-286f9ed6773d",
+      "kind": "sequential-3",
+      "created_epoch": 1795908109.231564,
+      "jobs": [
+        {
+          "id": "01a22477-0368-75e5-9893-61e3dc3f0d65",
+          "worker_id": "01a22477-0615-7620-82ce-bfea2acacb0b"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:21:49.157889Z",
+        "ended_at": "2026-11-28T23:22:01.167829Z",
+        "error": null
+      },
+      "finished_epoch": 1795908122.261303,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22477-40ee-73c2-bbc8-6e961426eb96",
+      "kind": "sequential-4",
+      "created_epoch": 1795908124.981617,
+      "jobs": [
+        {
+          "id": "01a22477-40f1-7356-9538-6e81434eee4d",
+          "worker_id": "01a22477-438f-7339-b817-2b2e8bf36865"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:22:04.910762Z",
+        "ended_at": "2026-11-28T23:22:16.252558Z",
+        "error": null
+      },
+      "finished_epoch": 1795908137.995798,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22477-7feb-773c-836f-f34d922e20e4",
+      "kind": "sequential-5",
+      "created_epoch": 1795908141.105472,
+      "jobs": [
+        {
+          "id": "01a22477-7fee-7083-9b0f-428c9610b299",
+          "worker_id": "01a22477-8295-7690-ae0d-542989b6a1ae"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:22:21.035772Z",
+        "ended_at": "2026-11-28T23:22:31.506019Z",
+        "error": null
+      },
+      "finished_epoch": 1795908154.230315,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22477-bdfc-7678-8511-cec775781bf4",
+      "kind": "sequential-6",
+      "created_epoch": 1795908156.993869,
+      "jobs": [
+        {
+          "id": "01a22477-bdfe-76df-b558-231c63b38209",
+          "worker_id": "01a22477-c0a4-713e-a0f4-4b39b19001c7"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:22:36.924042Z",
+        "ended_at": "2026-11-28T23:22:49.822709Z",
+        "error": null
+      },
+      "finished_epoch": 1795908169.960992,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22477-fb6d-7764-ab87-e80093104c4d",
+      "kind": "sequential-7",
+      "created_epoch": 1795908172.7255738,
+      "jobs": [
+        {
+          "id": "01a22477-fb70-7537-9c5e-0ff4ef6caa16",
+          "worker_id": "01a22477-fe1e-749c-8b20-80f99ccc972e"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:22:52.653243Z",
+        "ended_at": "2026-11-28T23:23:05.011719Z",
+        "error": null
+      },
+      "finished_epoch": 1795908185.7414458,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22478-38b5-713d-8ca3-60095e801af6",
+      "kind": "sequential-8",
+      "created_epoch": 1795908188.41586,
+      "jobs": [
+        {
+          "id": "01a22478-38b7-7711-9f4a-d8cdfcedba96",
+          "worker_id": "01a22478-3b68-7175-8d40-dafeb3df5dd3"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:23:08.341221Z",
+        "ended_at": "2026-11-28T23:23:20.283187Z",
+        "error": null
+      },
+      "finished_epoch": 1795908201.398113,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22478-7660-710e-9ff2-f65cbcbde4df",
+      "kind": "sequential-9",
+      "created_epoch": 1795908204.1980941,
+      "jobs": [
+        {
+          "id": "01a22478-7663-70ee-bf76-f5052f4e8f42",
+          "worker_id": "01a22478-7914-711c-b3bb-2f8a0cf55d92"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:23:24.128632Z",
+        "ended_at": "2026-11-28T23:23:35.650884Z",
+        "error": null
+      },
+      "finished_epoch": 1795908217.183247,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22478-b3b0-7065-afbd-5fbf2252a767",
+      "kind": "sequential-10",
+      "created_epoch": 1795908219.893665,
+      "jobs": [
+        {
+          "id": "01a22478-b3b2-74ae-9307-c9b4968571c9",
+          "worker_id": "01a22478-b6a1-747c-87a2-109c2a90cd02"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:23:39.824384Z",
+        "ended_at": "2026-11-28T23:23:50.891403Z",
+        "error": null
+      },
+      "finished_epoch": 1795908233.1474519,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22478-f229-737a-8a44-87f50430ece1",
+      "kind": "sequential-11",
+      "created_epoch": 1795908235.888155,
+      "jobs": [
+        {
+          "id": "01a22478-f22c-7340-aa8c-0cbdf0b09f80",
+          "worker_id": "01a22478-f4d6-7432-81d8-db18f05f517a"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:23:55.817770Z",
+        "ended_at": "2026-11-28T23:24:09.221663Z",
+        "error": null
+      },
+      "finished_epoch": 1795908254.583905,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22479-45bf-7224-995f-f83f18feee29",
+      "kind": "sequential-12",
+      "created_epoch": 1795908257.285202,
+      "jobs": [
+        {
+          "id": "01a22479-45c1-733b-a1db-a36f898dcd49",
+          "worker_id": "01a22479-4866-70b1-9870-f394671cb70a"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:24:17.215150Z",
+        "ended_at": "2026-11-28T23:24:30.432932Z",
+        "error": null
+      },
+      "finished_epoch": 1795908275.7590709,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22479-990a-74d7-9447-093a4be8c592",
+      "kind": "sequential-13",
+      "created_epoch": 1795908278.607789,
+      "jobs": [
+        {
+          "id": "01a22479-990d-7504-8283-0d3c9092c3bc",
+          "worker_id": "01a22479-9bba-75fb-aadd-dab987166aba"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:24:38.538586Z",
+        "ended_at": "2026-11-28T23:24:51.859350Z",
+        "error": null
+      },
+      "finished_epoch": 1795908296.9785368,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22479-eb73-7670-916e-2f2649b64717",
+      "kind": "sequential-14",
+      "created_epoch": 1795908299.703226,
+      "jobs": [
+        {
+          "id": "01a22479-eb75-76c3-ac15-fa1d2f58eb90",
+          "worker_id": "01a22479-ee1d-75f4-a662-ef981dab1a49"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:24:59.635311Z",
+        "ended_at": "2026-11-28T23:25:10.340045Z",
+        "error": null
+      },
+      "finished_epoch": 1795908312.707932,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a2247a-2a3b-773f-a829-35cebed355e2",
+      "kind": "sequential-15",
+      "created_epoch": 1795908315.776533,
+      "jobs": [
+        {
+          "id": "01a2247a-2a3d-72ef-88f0-40373dd56e1d",
+          "worker_id": "01a2247a-2ce8-74b3-bd47-266821ee964f"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:25:15.707340Z",
+        "ended_at": "2026-11-28T23:25:28.440429Z",
+        "error": null
+      },
+      "finished_epoch": 1795908328.813401,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a2247a-67a4-7781-a653-bf21b8a02159",
+      "kind": "sequential-16",
+      "created_epoch": 1795908331.497094,
+      "jobs": [
+        {
+          "id": "01a2247a-67a6-7625-9035-916b0293701d",
+          "worker_id": "01a2247a-6a4e-7217-811d-72378c4b687e"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:25:31.428056Z",
+        "ended_at": "2026-11-28T23:25:43.801829Z",
+        "error": null
+      },
+      "finished_epoch": 1795908344.525814,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a2247a-a52b-76c5-a8a1-c5236f49dec3",
+      "kind": "sequential-17",
+      "created_epoch": 1795908347.24862,
+      "jobs": [
+        {
+          "id": "01a2247a-a52e-7521-8429-5633f6e9210a",
+          "worker_id": "01a2247a-a7ec-7581-bc42-1090323a146e"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:25:47.179609Z",
+        "ended_at": "2026-11-28T23:25:59.011339Z",
+        "error": null
+      },
+      "finished_epoch": 1795908360.2782888,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a2247a-e279-73da-8b6b-31e2a1ef6da7",
+      "kind": "sequential-18",
+      "created_epoch": 1795908362.943809,
+      "jobs": [
+        {
+          "id": "01a2247a-e27c-7469-a95f-fba1c1af66de",
+          "worker_id": "01a2247a-e52f-7114-a209-f79a0311dbcc"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:26:02.873704Z",
+        "ended_at": "2026-11-28T23:26:14.287306Z",
+        "error": null
+      },
+      "finished_epoch": 1795908375.986911,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a2247b-200a-718b-a16d-a4353f3e9137",
+      "kind": "sequential-19",
+      "created_epoch": 1795908378.704729,
+      "jobs": [
+        {
+          "id": "01a2247b-200d-76a8-a46e-58d3d0f7f6ec",
+          "worker_id": "01a2247b-22c4-716a-aab3-022b14f03a7f"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:26:18.634615Z",
+        "ended_at": "2026-11-28T23:26:29.503302Z",
+        "error": null
+      },
+      "finished_epoch": 1795908391.7338932,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a2247b-5d60-74d5-a149-af8ae1092707",
+      "kind": "sequential-20",
+      "created_epoch": 1795908394.405217,
+      "jobs": [
+        {
+          "id": "01a2247b-5d62-71f7-a128-f477c3b1e979",
+          "worker_id": "01a2247b-6002-7127-a95a-8e602b85e91b"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:26:34.336352Z",
+        "ended_at": "2026-11-28T23:26:47.773574Z",
+        "error": null
+      },
+      "finished_epoch": 1795908412.756835,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a2247b-b267-7415-afe5-ccd3344838c4",
+      "kind": "signal-drain",
+      "created_epoch": 1795908416.1882508,
+      "jobs": [
+        {
+          "id": "01a2247b-b26a-735c-ac81-e396b0effc67",
+          "worker_id": "01a2247b-b51b-7288-a58e-55607130eb2d"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e395271beaa1",
+          "worker_id": "01a2247b-b66a-74a0-9333-792017b768fd"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e3945d781fa1",
+          "worker_id": "01a2247b-b7b5-7347-bbe7-7003bab659e7"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e393dc73fb17",
+          "worker_id": "01a2247b-b8fe-71e9-901d-fb4ad496262d"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e3928387934d",
+          "worker_id": "01a2247b-ba4e-74ce-af04-e6fc649d4b2c"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e391aedfd903",
+          "worker_id": "01a2247b-bb9d-76b4-a2b8-68ae8074846b"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e3908e106c53",
+          "worker_id": "01a2247b-bcea-733d-be74-fa98e0d0aa82"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e38f940f37a7",
+          "worker_id": "01a2247b-be35-74d1-9b7c-05333feb66de"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e38e6e2709d0",
+          "worker_id": "01a2247b-bf7c-711d-a5e7-fa3c389b7773"
+        },
+        {
+          "id": "01a2247b-b26a-735c-ac81-e38d626d7308",
+          "worker_id": "01a2247b-c0d4-716f-8ff4-0e4e6b32d52a"
+        }
+      ],
+      "result": {
+        "status": "canceled",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 0,
+          "failed": 0,
+          "canceled": 10,
+          "total": 10
+        },
+        "started_at": "2026-11-28T23:26:56.103968Z",
+        "ended_at": "2026-11-28T23:31:38.494526Z",
+        "error": null
+      },
+      "finished_epoch": 1795908698.629437,
+      "intentional_failure": true,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 10,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 0,
+            "pass_rate": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22481-42b1-70b1-9fa7-23acaa4412cb",
+      "kind": "killed-worker",
+      "created_epoch": 1795908780.800106,
+      "jobs": [
+        {
+          "id": "01a22481-42b3-705d-b2c3-416014ced523",
+          "worker_id": "01a22481-455f-76cd-9874-933f3188acf9"
+        }
+      ],
+      "result": {
+        "status": "canceled",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 0,
+          "failed": 0,
+          "canceled": 1,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:33:00.721233Z",
+        "ended_at": "2026-11-28T23:34:30.960482Z",
+        "error": null
+      },
+      "intentional_failure": true,
+      "evaluation_aggregates": []
+    },
+    {
+      "id": "01a22482-9d56-7635-b3b4-e1022b767a67",
+      "kind": "after-killed-worker",
+      "created_epoch": 1795908869.533678,
+      "jobs": [
+        {
+          "id": "01a22482-9d58-73b4-897f-a67346420329",
+          "worker_id": "01a22482-a006-7649-a56d-7820b20c530a"
+        }
+      ],
+      "result": {
+        "status": "completed",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 1,
+          "failed": 0,
+          "canceled": 0,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:34:29.462299Z",
+        "ended_at": "2026-11-28T23:34:43.305371Z",
+        "error": null
+      },
+      "finished_epoch": 1795908888.429641,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 1,
+            "pass_rate": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "01a22482-f486-77c5-a249-789f058c98e3",
+      "kind": "ready-signal-drain",
+      "created_epoch": 1795908891.857377,
+      "jobs": [
+        {
+          "id": "01a22482-f489-733a-806f-6ac119e1d0f8",
+          "worker_id": "01a22482-f72f-740e-ba88-a15d56774372"
+        }
+      ],
+      "result": {
+        "status": "canceled",
+        "progress": {
+          "pending": 0,
+          "evaluating": 0,
+          "completed": 0,
+          "failed": 0,
+          "canceled": 1,
+          "total": 1
+        },
+        "started_at": "2026-11-28T23:34:51.782782Z",
+        "ended_at": "2026-11-28T23:35:55.491215Z",
+        "error": null
+      },
+      "finished_epoch": 1795908956.311431,
+      "intentional_failure": true,
+      "evaluation_aggregates": [
+        {
+          "name": "sc530-inline-dependency",
+          "evaluator_version_id": "01a22468-9c3a-7532-b4eb-31143a9eb3ad",
+          "baseline": {
+            "count": 1,
+            "pass_rate": 1.0
+          },
+          "result": {
+            "count": 0,
+            "pass_rate": null
+          }
+        }
+      ]
+    }
+  ],
+  "first_claims": [
+    {
+      "run_id": "01a2246c-3873-7383-9956-a398f7367176",
+      "run_kind": "single",
+      "id": "01a2246c-38a2-76c1-b5ee-43417aef0bbf",
+      "kind": "evaluator",
+      "status": "completed",
+      "claimed_at": "2026-11-28T23:10:24.332768Z",
+      "started_at": "2026-11-28T23:10:24.423034Z",
+      "ended_at": "2026-11-28T23:10:26.171491Z",
+      "error": null
+    },
+    {
+      "run_id": "01a22473-961c-7271-b81a-c64f21f04486",
+      "run_kind": "measured-parallel",
+      "id": "01a22473-9624-71f6-bffc-a5a4485df279",
+      "kind": "agent",
+      "status": "completed",
+      "claimed_at": "2026-11-28T23:18:49.838631Z",
+      "started_at": "2026-11-28T23:18:50.046515Z",
+      "ended_at": "2026-11-28T23:19:33.118766Z",
+      "error": null
+    },
+    {
+      "run_id": "01a22481-42b1-70b1-9fa7-23acaa4412cb",
+      "run_kind": "killed-worker",
+      "id": "01a22481-42b5-7621-af80-06be75d85e82",
+      "kind": "agent",
+      "status": "canceled",
+      "claimed_at": "2026-11-28T23:33:29.936325Z",
+      "started_at": "2026-11-28T23:33:29.973505Z",
+      "ended_at": "2026-11-28T23:34:30.935573Z",
+      "error": null
+    }
+  ],
+  "session_counts": {
+    "completed": 55
+  },
+  "instance-results.json": [
+    {
+      "check": "tagged-valid",
+      "returncode": 0,
+      "error": "",
+      "task_arns": [
+        "arn:aws:ecs:us-east-1:834731905028:task/evalve/76d48304833144c8b98eaf6128cb7b1b"
+      ],
+      "failures": []
+    },
+    {
+      "check": "missing-pass-role",
+      "returncode": 254,
+      "error": "aws: [ERROR]: An error occurred (AccessDeniedException) when calling the RunTask operation: User: arn:aws:sts::834731905028:assumed-role/evalve-72608faf37c37c45c2c071a706/i-00e6cf38a7ef8f61e is not authorized to perform: iam:PassRole on resource: arn:aws:iam::834731905028:role/evalve-72608faf37c37c45c2c071a706 because no identity-based policy allows the iam:PassRole action"
+    },
+    {
+      "check": "invalid-definition",
+      "returncode": 254,
+      "error": "aws: [ERROR]: An error occurred (ClientException) when calling the RunTask operation: TaskDefinition not found."
+    }
+  ],
+  "instance-ledger.json": {
+    "definition": "arn:aws:ecs:us-east-1:834731905028:task-definition/evalve-loop-task-sc530-instance-fb47c8dd:1",
+    "tasks": [
+      "arn:aws:ecs:us-east-1:834731905028:task/evalve/76d48304833144c8b98eaf6128cb7b1b"
+    ]
+  },
+  "stop-request.json": {
+    "epoch": 1795908436.048751,
+    "worker_count": 10,
+    "run_id": "01a2247b-b267-7415-afe5-ccd3344838c4"
+  },
+  "resource-summary": {
+    "parallel_peak_bytes": 1475563520,
+    "max_private_directories": 10,
+    "max_private_directory_bytes": 86016,
+    "max_shared_cache_bytes": 735830,
+    "sequential_samples": [
+      {
+        "index": 1,
+        "min_bytes": 56389632,
+        "max_bytes": 200593408
+      },
+      {
+        "index": 2,
+        "min_bytes": 52338688,
+        "max_bytes": 242241536
+      },
+      {
+        "index": 3,
+        "min_bytes": 52338688,
+        "max_bytes": 230817792
+      },
+      {
+        "index": 4,
+        "min_bytes": 52191232,
+        "max_bytes": 205320192
+      },
+      {
+        "index": 5,
+        "min_bytes": 52338688,
+        "max_bytes": 230850560
+      },
+      {
+        "index": 6,
+        "min_bytes": 52338688,
+        "max_bytes": 213643264
+      },
+      {
+        "index": 7,
+        "min_bytes": 56692736,
+        "max_bytes": 239321088
+      },
+      {
+        "index": 8,
+        "min_bytes": 61063168,
+        "max_bytes": 210898944
+      },
+      {
+        "index": 9,
+        "min_bytes": 61063168,
+        "max_bytes": 239788032
+      },
+      {
+        "index": 10,
+        "min_bytes": 61063168,
+        "max_bytes": 242532352
+      },
+      {
+        "index": 11,
+        "min_bytes": 61063168,
+        "max_bytes": 240590848
+      },
+      {
+        "index": 12,
+        "min_bytes": 61063168,
+        "max_bytes": 210784256
+      },
+      {
+        "index": 13,
+        "min_bytes": 61063168,
+        "max_bytes": 285171712
+      },
+      {
+        "index": 14,
+        "min_bytes": 61063168,
+        "max_bytes": 240910336
+      },
+      {
+        "index": 15,
+        "min_bytes": 61063168,
+        "max_bytes": 213983232
+      },
+      {
+        "index": 16,
+        "min_bytes": 61071360,
+        "max_bytes": 241909760
+      },
+      {
+        "index": 17,
+        "min_bytes": 61939712,
+        "max_bytes": 240381952
+      },
+      {
+        "index": 18,
+        "min_bytes": 61939712,
+        "max_bytes": 219324416
+      },
+      {
+        "index": 19,
+        "min_bytes": 61968384,
+        "max_bytes": 241520640
+      },
+      {
+        "index": 20,
+        "min_bytes": 61939712,
+        "max_bytes": 241569792
+      }
+    ],
+    "orphan_probes": [
+      {
+        "event": "orphan_probe",
+        "epoch": 1795908043.4823847,
+        "previous_pids": [],
+        "previous_processes_present": [],
+        "shm_marker_present": false,
+        "mq_marker_present": false,
+        "pids": [
+          294,
+          295
+        ]
+      },
+      {
+        "event": "orphan_probe",
+        "epoch": 1795908061.8682454,
+        "previous_pids": [
+          294,
+          295
+        ],
+        "previous_processes_present": [],
+        "shm_marker_present": false,
+        "mq_marker_present": false,
+        "pids": [
+          324,
+          325
+        ]
+      }
+    ],
+    "sigterm": [
+      {
+        "time": "2026-11-28T23:27:18.411215+00:00",
+        "event": "sigterm",
+        "workers": 10
+      },
+      {
+        "time": "2026-11-28T23:27:19.445670+00:00",
+        "event": "exit",
+        "reason": "sigterm",
+        "code": 0
+      }
+    ]
+  },
+  "timing-summary": [
+    {
+      "task": "idle",
+      "pull_seconds": 13.603,
+      "first_poll_seconds": 30.727
+    },
+    {
+      "task": "replay",
+      "pull_seconds": 3.082,
+      "first_poll_seconds": 18.253,
+      "first_claim_seconds": 19.517
+    },
+    {
+      "task": "measured",
+      "pull_seconds": 3.697,
+      "first_poll_seconds": 26.415,
+      "first_claim_seconds": 40.072
+    },
+    {
+      "task": "killed-worker",
+      "pull_seconds": 10.421,
+      "first_poll_seconds": 25.056,
+      "first_claim_seconds": 26.39
+    }
+  ],
+  "final-check-summary": {
+    "events": [
+      {
+        "event": "orphan_probe",
+        "epoch": 1795908810.0822845,
+        "previous_pids": [],
+        "previous_processes_present": [],
+        "shm_marker_present": false,
+        "mq_marker_present": false,
+        "pids": [
+          19,
+          20
+        ],
+        "killed_worker_pid": 15
+      },
+      {
+        "time": "2026-11-28T23:33:30.605790+00:00",
+        "event": "worker_exit",
+        "job_id": "01a22481-42b3-705d-b2c3-416014ced523",
+        "exit_code": -9,
+        "seconds": 2.0
+      },
+      {
+        "time": "2026-11-28T23:34:32.276328+00:00",
+        "event": "sweep",
+        "processes": 1,
+        "entries": 2
+      },
+      {
+        "event": "orphan_probe",
+        "epoch": 1795908873.6100519,
+        "previous_pids": [
+          19,
+          20
+        ],
+        "previous_processes_present": [],
+        "shm_marker_present": false,
+        "mq_marker_present": false,
+        "pids": [
+          49,
+          50
+        ]
+      },
+      {
+        "time": "2026-11-28T23:34:44.374496+00:00",
+        "event": "worker_exit",
+        "job_id": "01a22482-9d58-73b4-897f-a67346420329",
+        "exit_code": 0,
+        "seconds": 12.1
+      },
+      {
+        "time": "2026-11-28T23:34:53.584618+00:00",
+        "event": "sweep",
+        "processes": 1,
+        "entries": 2
+      },
+      {
+        "time": "2026-11-28T23:34:58.612935+00:00",
+        "event": "sigterm",
+        "workers": 1
+      },
+      {
+        "time": "2026-11-28T23:35:14.864733+00:00",
+        "event": "worker_exit",
+        "job_id": "01a22482-f489-733a-806f-6ac119e1d0f8",
+        "exit_code": 143,
+        "seconds": 21.3
+      },
+      {
+        "time": "2026-11-28T23:35:14.917314+00:00",
+        "event": "exit",
+        "reason": "sigterm",
+        "code": 0
+      }
+    ],
+    "worker_cli_events": [
+      {
+        "job_id": "01a22481-42b3-705d-b2c3-416014ced523",
+        "event": "starting",
+        "item": {
+          "name": null,
+          "id": "01a22481-455f-76cd-9874-933f3188acf9",
+          "concurrency": 10,
+          "claim_batch_size": null
+        }
+      },
+      {
+        "job_id": "01a22482-9d58-73b4-897f-a67346420329",
+        "event": "starting",
+        "item": {
+          "name": null,
+          "id": "01a22482-a006-7649-a56d-7820b20c530a",
+          "concurrency": 10,
+          "claim_batch_size": null
+        }
+      },
+      {
+        "job_id": "01a22482-9d58-73b4-897f-a67346420329",
+        "event": "stopped",
+        "item": {
+          "name": null,
+          "id": "01a22482-a006-7649-a56d-7820b20c530a",
+          "concurrency": 10,
+          "claim_batch_size": null,
+          "status": "stopped",
+          "server_record": "retained_until_stale",
+          "stop_reason": "completed"
+        }
+      },
+      {
+        "job_id": "01a22482-f489-733a-806f-6ac119e1d0f8",
+        "event": "starting",
+        "item": {
+          "name": null,
+          "id": "01a22482-f72f-740e-ba88-a15d56774372",
+          "concurrency": 10,
+          "claim_batch_size": null
+        }
+      },
+      {
+        "job_id": "01a22482-f489-733a-806f-6ac119e1d0f8",
+        "event": "draining",
+        "item": {
+          "reason": "sigterm"
+        }
+      },
+      {
+        "job_id": "01a22482-f489-733a-806f-6ac119e1d0f8",
+        "event": "stopped",
+        "item": {
+          "name": null,
+          "id": "01a22482-f72f-740e-ba88-a15d56774372",
+          "concurrency": 10,
+          "claim_batch_size": null,
+          "status": "stopped",
+          "server_record": "retained_until_stale",
+          "stop_reason": "sigterm"
+        }
+      }
+    ]
+  },
+  "aws-cleanup-result": {
+    "tasks_stopped": 6,
+    "started_by_running_tasks": 0,
+    "task_definitions_delete_requested": 9,
+    "definition_statuses": [
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS",
+      "DELETE_IN_PROGRESS"
+    ],
+    "images_deleted": [
+      {
+        "imageDigest": "sha256:047c60a2f60b2a6a7d7140bc29f1b1f8d3e1d85cde55d033511ddefc621cb7b5",
+        "imageTag": "sc530-no-supervisor-20261128-fb47c8dd"
+      },
+      {
+        "imageDigest": "sha256:855ae85ff45c7b67972c72c12e3d815db000a9c70d15afe49fd4635bb8637686",
+        "imageTag": "sc530-smoke-20261128-fb47c8dd"
+      },
+      {
+        "imageDigest": "sha256:2ec829c7c8063a5750f2dd3880e013cad14bb8045b3cb462e823346ab5b2a30b"
+      },
+      {
+        "imageDigest": "sha256:19f03b61e090ce72e31088058a7858e39dcd30e6c4ba025f86bc1f12622ce641"
+      },
+      {
+        "imageDigest": "sha256:342bdd7e1970ee378cc468eb1778e97b2721e037efd8d1b25bc28f8e77aeddef"
+      },
+      {
+        "imageDigest": "sha256:0ad13dbf094ee3a5dc80ed15b6e8edd98334bf236e9a1740f75e71261dcf2793"
+      }
+    ],
+    "repository_remaining_images": 0
+  },
+  "kitaru-cleanup-verification": {
+    "secrets": "404 after deletion",
+    "cohorts": "404 after deletion",
+    "evaluators": "404 after deletion",
+    "remaining_sessions": 0
+  },
+  "local-image-cleanup": {
+    "removed_refs": [
+      "834731905028.dkr.ecr.us-east-1.amazonaws.com/evalve-agent-images:sc530-no-supervisor-20261128-fb47c8dd",
+      "834731905028.dkr.ecr.us-east-1.amazonaws.com/evalve-agent-images:sc530-smoke-20261128-fb47c8dd",
+      "evalve-agent-image:91297dde7466-20261128211805-fb47c8ddbc3b46c3bde3995882fb01ec"
+    ]
+  },
+  "host-cleanup": {
+    "standin_directory_absent": true,
+    "route_snippet_absent": true,
+    "evalve-caddy": "active",
+    "evalve-kitaru": "active",
+    "evalve-backend": "active",
+    "kitaru_http_status": 200,
+    "backend_http_status": 200
+  },
+  "kitaru_cleanup_complete": true,
+  "final-aws-audit": {
+    "running_smoke_tasks": 0,
+    "active_smoke_definitions": 0,
+    "repository_images": 0
+  },
+  "final-host-audit": {
+    "evalve-sc530-poll": "failed",
+    "evalve-sc530-poll-replay": "inactive",
+    "poll_port_closed": true
+  },
+  "shortcut": {
+    "story_id": 530,
+    "state": "In Review",
+    "verified_acceptance_criteria": 15,
+    "related_comments": [
+      283,
+      508,
+      271
+    ]
+  },
+  "temporary_local_fixture_directory_removed": true,
+  "final-host-unit-cleanup": {
+    "evalve-sc530-poll": "not-found",
+    "evalve-sc530-poll-replay": "not-found"
+  }
+}
