@@ -876,7 +876,12 @@ raise SystemExit(result.returncode)
 
 class GitSnapshotTest(unittest.TestCase):
     def test_real_git_excludes_ignored_env_and_uses_repo_root_from_a_subdirectory(self):
+        # A git hook exports GIT_DIR and GIT_INDEX_FILE, which are absolute
+        # paths in a linked worktree. With them, the git commands below
+        # change the repository that runs the hook, not the temporary one.
+        outside = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with (
+            patch.dict(os.environ, outside, clear=True),
             tempfile.TemporaryDirectory() as temporary,
             tempfile.TemporaryDirectory() as target,
         ):
