@@ -83,6 +83,8 @@ For deployments with a backend, `evalve up` writes the Fargate settings to `/etc
 
 A deployment with a backend also gets what a Loop task needs (ADR 0006 point 13, and `GLOSSARY.md` for the term). A deployment with no backend gets none of this.
 
+A Loop task runs a cohort version of at most 1,000 sessions. The Supervisor in the Loop task accepts a reply of the backend with at most 1,000 Assignments, one for each Replay of the Run. The reply can have at most 1 MiB, and each field of an Assignment at most 4,096 characters. This limit is not the number of Replays that run at the same time. The backend does not check the size of the cohort. With a larger cohort, the Loop task starts, each poll of the Supervisor fails with `poll_failed` in its log, and no Replay runs.
+
 `up` makes the ECR repository `evalve-agent-images` before Terraform runs. The repository is private, has immutable tags and has no lifecycle policy. If it exists, `up` uses it and does not change it or its images. The AWS profile of the Operator needs `ecr:DescribeRepositories` and `ecr:CreateRepository`.
 
 The repository stays after `evalve down` and after `evalve up --backend-image ""`. No Evalve command deletes the repository or an image, because a restore needs the agent images: a new build of the same commit gives a different digest. To remove the repository, delete it by hand in ECR.

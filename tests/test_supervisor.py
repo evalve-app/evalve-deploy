@@ -44,6 +44,7 @@ START = 1_800_000_000.0
 #   detach-ignore   start a child process in a session of its own, then never exit
 #   detach-empty    start a child with a new session and empty environment, then exit
 #   output          print a fake Supervisor event, a token, and long/binary output
+#   token           print the worker token, make `<worker ID>.printed`, then never exit
 FAKE_KITARU = r"""
 import json, os, signal, subprocess, sys, time
 
@@ -95,6 +96,9 @@ if plan == "output":
     os.write(2, b"worker stderr\n")
     os.write(1, b"x" * 4050 + os.environ["KITARU_API_TOKEN"].encode() + b"y" * 9000 + "\u20ac".encode() + b"\xff\n")
     sys.exit(0)
+if plan == "token":
+    os.write(1, os.environ["KITARU_API_TOKEN"].encode())
+    open(path(".printed"), "w").close()
 while True:
     released = os.path.exists(path(".release"))
     if plan == "wait" and terms:
@@ -1114,6 +1118,223 @@ class EnvironmentTest(SupervisorCase):
                 self.assertEqual(settings.kitaru_api_url, url)
 
 
+class LimitTest(SupervisorCase):
+    def running(self):
+        """A Supervisor with one worker process, and the state that a failed poll keeps."""
+        self.assign("a")
+        item = self.supervisor()
+        item.step()
+        self.pid = self.record("a")["pid"]
+        self.state = (item.assignments, item.run_deadline, set(item.tokens), set(item.started_jobs))
+        return item
+
+    def assert_failed_poll(self, item, text):
+        """The next poll fails with this text, and it changes nothing."""
+        failures = len(self.events("poll_failed"))
+        self.after(item, 2)
+        events = self.events("poll_failed")
+        self.assertEqual(len(events), failures + 1)
+        self.assertIn(text, events[-1]["error"])
+        assignments, deadline, tokens, started = self.state
+        self.assertIs(item.assignments, assignments)
+        self.assertEqual(item.run_deadline, deadline)
+        self.assertEqual(item.run_id, "run-1")
+        self.assertEqual(item.tokens, tokens)
+        self.assertEqual(item.started_jobs, started)
+        self.assertEqual(list(item.workers), ["a"])
+        self.assertTrue(alive(self.pid))
+        self.assertIsNone(item.exit_code)
+        self.assertEqual(self.events("sweep"), [])
+        self.assertEqual(self.starts("new"), 0)
+
+    def padded(self, size):
+        """The reply that is set, with spaces after it up to this number of bytes."""
+        data = json.dumps(self.backend.reply[1]).encode()
+        return (200, data + b" " * (size - len(data)))
+
+    def test_a_reply_of_more_than_1_mib_is_a_failed_poll_that_changes_nothing(self):
+        self.assertEqual(supervisor.MAX_REPLY_BYTES, 1024 * 1024)
+        item = self.running()
+        self.assign("new", run="run-2")
+        self.backend.reply = self.padded(supervisor.MAX_REPLY_BYTES + 1)
+        self.assert_failed_poll(item, "reply is larger than 1048576 bytes")
+        # A reply of exactly the limit is a good reply.
+        self.assign("a")
+        self.backend.reply = self.padded(supervisor.MAX_REPLY_BYTES)
+        failures = len(self.events("poll_failed"))
+        self.after(item, 2)
+        self.assertEqual(len(self.events("poll_failed")), failures)
+        self.assertEqual(self.starts("a"), 1)
+
+    def test_the_read_of_a_reply_stops_one_byte_over_the_limit(self):
+        class Endless:
+            given = 0
+
+            def read(self, size):
+                self.given += size
+                return b"x" * size
+
+        response = Endless()
+        with self.assertRaisesRegex(ValueError, "larger than"):
+            supervisor._read_reply(response)
+        self.assertEqual(response.given, supervisor.MAX_REPLY_BYTES + 1)
+
+    def test_a_reply_that_arrives_in_pieces_is_read_to_its_end(self):
+        class Pieces:
+            def __init__(self, data):
+                self.data = data
+
+            def read(self, size):
+                piece, self.data = self.data[: min(size, 7)], self.data[min(size, 7) :]
+                return piece
+
+        self.assertEqual(supervisor._read_reply(Pieces(b"0123456789" * 5)), b"0123456789" * 5)
+
+    def test_a_reply_with_more_than_1000_assignments_is_a_failed_poll_that_changes_nothing(self):
+        self.assertEqual(supervisor.MAX_ASSIGNMENTS, 1000)
+        item = self.running()
+        self.assign("new", *(f"job-{number}" for number in range(1000)), run="run-2")
+        self.assert_failed_poll(item, "more than 1000 Assignments")
+
+    def test_1000_assignments_are_a_good_reply_and_only_n_worker_processes_run(self):
+        # The limit counts the Replays of the Run, not the worker processes that run.
+        for number in range(1000):
+            self.plan(f"job-{number}", "ignore")
+        self.assign(*(f"job-{number}" for number in range(1000)))
+        item = self.supervisor(EVALVE_MAX_REPLAYS="3")
+        item.step()
+        self.assertEqual(self.events("poll_failed"), [])
+        self.assertEqual(len(item.assignments), 1000)
+        self.assertEqual(len(item.workers), 3)
+
+    def test_a_field_of_more_than_4096_characters_is_a_failed_poll_that_changes_nothing(self):
+        self.assertEqual(supervisor.MAX_FIELD_CHARACTERS, 4096)
+        item = self.running()
+        for field in ("run_id", "job_id", "worker_id", "worker_token"):
+            with self.subTest(field=field):
+                self.assign("new", run="run-2")
+                self.backend.reply[1]["assignments"][0][field] = "x" * 4097
+                self.assert_failed_poll(item, f"{field} is longer than 4096 characters")
+        # The log does not hold the value of the field.
+        self.assertNotIn("xxxx", self.out.getvalue())
+        # A field of exactly the limit is good.
+        self.assign("a")
+        self.backend.reply[1]["assignments"][0]["worker_token"] = "t" * 4096
+        failures = len(self.events("poll_failed"))
+        self.after(item, 2)
+        self.assertEqual(len(self.events("poll_failed")), failures)
+        self.assertIn("t" * 4096, item.tokens)
+
+
+class MemoryTest(SupervisorCase):
+    def test_a_new_run_forgets_the_tokens_and_the_job_ids_of_the_run_before(self):
+        self.plan("a", "exit:0")
+        self.plan("b", "ignore")
+        self.assign("a", "b", run="run-1")
+        item = self.supervisor()
+        item.step()
+        self.step_until_exit(item, "a")
+        self.assertEqual(item.tokens, {"token-of-a", "token-of-b"})
+        self.assertEqual(item.started_jobs, {"a", "b"})
+        # A reply with no Assignment forgets nothing: the Run ID did not change.
+        self.assign()
+        self.after(item, 2)
+        self.assertEqual(item.tokens, {"token-of-a", "token-of-b"})
+        self.assertEqual(item.started_jobs, {"a", "b"})
+
+        self.assign("c", run="run-2")
+        self.after(item, 2)
+        self.record("c")
+        self.assertEqual(len(self.events("sweep")), 1)
+        self.assertEqual(item.tokens, {"token-of-c"})
+        self.assertEqual(item.started_jobs, {"c"})
+        for pattern in (item.output_pattern, item.line_pattern):
+            self.assertNotIn("token-of-a", pattern.pattern)
+            self.assertNotIn("token-of-b", pattern.pattern)
+
+    def test_the_last_output_of_the_run_before_is_redacted_before_its_token_is_forgotten(self):
+        self.plan("a", "token")
+        self.assign("a", run="run-1")
+        item = self.supervisor()
+        item.step()
+        until(lambda: os.path.exists(self.file("a", ".printed")))
+        self.assign("c", run="run-2")
+        self.after(item, 2)
+        self.assertEqual(item.tokens, {"token-of-c"})
+        output = "".join(event["text"] for event in self.events("worker_output"))
+        self.assertEqual(output, "***")
+        self.assertNotIn("token-of-a", self.out.getvalue())
+
+    def test_a_job_id_that_comes_again_in_the_next_run_gets_no_second_start(self):
+        self.plan("a", "exit:0")
+        self.assign("a", run="run-1")
+        item = self.supervisor()
+        item.step()
+        self.step_until_exit(item, "a")
+        self.assign("a", "b", run="run-2")
+        self.after(item, 2)
+        self.record("b")
+        self.assertEqual(item.started_jobs, {"a", "b"})
+        self.assertEqual(self.starts("a"), 1)
+
+    def test_a_worker_process_that_is_not_collected_keeps_its_token_and_its_job_id(self):
+        self.plan("a", "ignore")
+        self.assign("a", run="run-1")
+        item = self.supervisor()
+        item.step()
+        self.record("a")
+        self.assign("c", run="run-2")
+        # The fake `/proc` is empty, so the sweep passes while the worker process still runs.
+        with patch.object(item, "_kill_workers"):
+            self.after(item, 2)
+        self.assertEqual(len(self.events("sweep")), 1)
+        self.assertEqual(item.tokens, {"token-of-a", "token-of-c"})
+        self.assertEqual(item.started_jobs, {"a", "c"})
+        item.log("note", text="token-of-a")
+        self.assertEqual(self.events("note")[0]["text"], "***")
+
+    def test_after_many_runs_the_supervisor_holds_the_tokens_and_the_job_ids_of_one_run(self):
+        item = self.supervisor()
+        for run in range(20):
+            jobs = [f"run{run}-job{number}" for number in range(2)]
+            for job in jobs:
+                self.plan(job, "exit:0")
+            self.assign(*jobs, run=f"run-{run}")
+            self.after(item, 2)
+            self.assertEqual(item.tokens, {f"token-of-{job}" for job in jobs})
+            self.assertEqual(item.started_jobs, set(jobs))
+            for job in jobs:
+                self.step_until_exit(item, job)
+        self.assertEqual(len(self.events("sweep")), 19)
+        self.assertEqual(len(self.events("worker_start")), 40)
+        self.assertIsNone(item.exit_code)
+        # The patterns hold the secret and the two tokens of the last Run.
+        for pattern in (item.output_pattern, item.line_pattern):
+            self.assertEqual(pattern.pattern.count("|"), 2)
+
+    def test_no_pattern_is_built_while_the_worker_tokens_do_not_change(self):
+        self.plan("a", "output")
+        self.plan("b", "ignore")
+        self.assign("a", "b")
+        item = self.supervisor()
+        item.step()
+        with patch.object(supervisor, "_pattern", wraps=supervisor._pattern) as built, \
+             patch.object(supervisor.re, "compile", wraps=supervisor.re.compile) as compiled:
+            self.step_until_exit(item, "a")
+            for _ in range(5):
+                self.after(item, 2)  # A poll with the same Assignments.
+                item.log("note", text="token-of-b")
+            self.assertGreater(len(self.events("worker_output")), 3)
+            self.assertEqual(len(self.events("note")), 5)
+            self.assertEqual(built.call_count, 0)
+            self.assertEqual(compiled.call_count, 0)
+            # A new token builds the two patterns one time.
+            self.assign("a", "b", "c")
+            self.after(item, 2)
+            self.assertEqual(built.call_count, 2)
+        self.assertNotIn("token-of-", self.out.getvalue())
+
+
 class LogTest(SupervisorCase):
     def test_worker_output_is_bounded_redacted_and_cannot_be_a_supervisor_event(self):
         self.plan("a", "output")
@@ -1161,6 +1382,19 @@ class LogTest(SupervisorCase):
             ["exit", "note", "poll_failed", "poll_refused", "worker_exit", "worker_start"],
         )
         self.assertTrue(all(event["time"].startswith("2027-01-15T") for event in self.events()))
+
+    def test_a_secret_and_a_token_with_json_escapes_are_hidden(self):
+        secret = 'se"cret\\with-\u00e9-0123456789'
+        token = 'to"ken\\with-\u20ac'
+        self.assign("a")
+        self.backend.reply[1]["run_deadline"] = None  # No worker process starts.
+        self.backend.reply[1]["assignments"][0]["worker_token"] = token
+        item = self.supervisor(EVALVE_LOOP_TASK_SECRET=secret)
+        item.step()
+        item.log("note", text=f"{secret} and {token}", **{token: secret})
+        self.assertEqual(self.out.getvalue().count("***"), 4)
+        self.assertEqual(self.events("note")[0]["text"], "*** and ***")
+        self.assertEqual(self.events("note")[0]["***"], "***")
 
     def test_the_run_writes_the_start_and_the_exit(self):
         item = self.supervisor(EVALVE_IDLE_TIMEOUT_SECONDS="5")
