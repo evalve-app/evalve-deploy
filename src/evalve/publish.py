@@ -18,6 +18,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from http.client import HTTPException
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
@@ -272,7 +273,15 @@ def prepare(args, url: str, key: str) -> Publication:
     return Publication(api, args.agent, agent_id, secrets, values, unused)
 
 
-def publish(publication: Publication, engine, args, image: str, tag: str, commit: str):
+def publish(
+    publication: Publication,
+    engine,
+    args,
+    image: str,
+    tag: str,
+    commit: str,
+    directory: Path,
+):
     api = publication.api
     credential = api.push_credential()
     registry, repository = credential["registry"], credential["repository"]
@@ -301,13 +310,25 @@ def publish(publication: Publication, engine, args, image: str, tag: str, commit
     if engine.call("tag", image, target).returncode:
         raise EvalveError("Tagging the agent image for the repository failed.")
     print(f"Pushing {target}…", flush=True)
-    pushed = engine.call("push", target, capture_output=False)
+    # Podman lists the digest of its local manifest for the name, and its
+    # push compresses the layers: only --digestfile has the digest that the
+    # registry gives. Docker has no --digestfile; its RepoDigests has it.
+    # The file is in the temporary directory of the build, which the build
+    # removes and reports.
+    podman = engine.podman
+    digest_file = directory / "pushed-digest"
+    flags = ("--digestfile", str(digest_file)) if podman else ()
+    pushed = engine.call("push", *flags, target, capture_output=False)
     if pushed.returncode:
         raise EvalveError(
             f"{engine.name} push failed (exit {pushed.returncode}). The output above has the reason."
         )
     publication.target, publication.tag, publication.pushed = target, tag, True
-    publication.digest = pushed_digest(engine, target, f"{registry}/{repository}")
+    publication.digest = (
+        written_digest(engine, digest_file)
+        if podman
+        else pushed_digest(engine, target, f"{registry}/{repository}")
+    )
     for name, value in publication.values.items():
         made = api.make_secret(name, value)
         if made is not None:
@@ -366,6 +387,19 @@ def pushed_digest(engine, target: str, repository: str) -> str:
             f"{engine.name} reported no single digest for the pushed agent image."
         )
     return digests.pop()
+
+
+def written_digest(engine, digest_file: Path) -> str:
+    """The digest that the push wrote to --digestfile."""
+    try:
+        digest = digest_file.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        digest = ""
+    if not valid(DIGEST, digest):
+        raise EvalveError(
+            f"{engine.name} wrote no valid digest for the pushed agent image."
+        )
+    return digest
 
 
 def logout(publication: Publication | None, engine) -> str | None:

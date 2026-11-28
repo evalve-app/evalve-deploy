@@ -258,6 +258,21 @@ class BuildTest(unittest.TestCase):
                 self.execute()
         self.assert_no_build()
 
+    def test_the_base_image_has_its_full_name(self):
+        # Podman with short-name-mode "enforcing" (the Fedora default)
+        # refuses a short name in a pull that has no terminal.
+        self.execute()
+        base = "docker.io/zenmldocker/kitaru-worker:0.27.6"
+        pulled = [argv[-1] for argv, _ in self.programs.calls if argv[1:2] == ["pull"]]
+        inspected = [
+            argv[-1]
+            for argv, _ in self.programs.calls
+            if argv[1:3] == ["image", "inspect"]
+        ]
+        self.assertEqual(pulled, [base])
+        self.assertIn(base, inspected)
+        self.assertNotIn("zenmldocker/kitaru-worker:0.27.6", inspected)
+
     def test_podman_only_when_docker_is_absent(self):
         with patch.object(
             build.shutil,
@@ -876,7 +891,16 @@ raise SystemExit(result.returncode)
 
 class GitSnapshotTest(unittest.TestCase):
     def test_real_git_excludes_ignored_env_and_uses_repo_root_from_a_subdirectory(self):
+        # A git hook exports GIT_DIR and GIT_INDEX_FILE, which are absolute
+        # paths in a linked worktree. With them, the git commands below
+        # change the repository that runs the hook, not the temporary one.
+        without_git = {
+            name: value
+            for name, value in os.environ.items()
+            if not name.startswith("GIT_")
+        }
         with (
+            patch.dict(os.environ, without_git, clear=True),
             tempfile.TemporaryDirectory() as temporary,
             tempfile.TemporaryDirectory() as target,
         ):
