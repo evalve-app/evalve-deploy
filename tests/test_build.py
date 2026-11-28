@@ -639,6 +639,25 @@ class BuildTest(unittest.TestCase):
         ):
             self.execute()
 
+    def test_cleanup_reports_a_temporary_image_left_by_the_engine(self):
+        for engine_name, prefix in (("docker", ""), ("podman", "localhost/")):
+            with self.subTest(engine=engine_name):
+                programs = Programs()
+                engine = build.Engine(engine_name, programs)
+                image = f"{engine.prefix}:team"
+                engine.images.append(image)
+
+                def override(argv, _):
+                    if argv[1:3] == ["image", "rm"]:
+                        return subprocess.CompletedProcess(argv, 1, "", "in use")
+                    if argv[1:3] == ["image", "ls"]:
+                        return subprocess.CompletedProcess(
+                            argv, 0, f"{prefix}{image}\n", ""
+                        )
+
+                programs.override = override
+                self.assertEqual(engine.cleanup(), [image])
+
     def test_build_failure_cleans_temporary_context_and_references(self):
         self.programs.override = lambda argv, _: (
             subprocess.CompletedProcess(argv, 1, "", "failure")
