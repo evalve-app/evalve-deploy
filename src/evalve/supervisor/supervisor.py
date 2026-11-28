@@ -242,8 +242,11 @@ def poll(settings, last, timeout=POLL_TIMEOUT_SECONDS):
         if error.code in REFUSED_STATUSES:
             raise Refused(error.code) from None
         raise PollFailed(f"status {error.code}") from None
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
+    except (
+        OSError, http.client.HTTPException, ValueError, KeyError, TypeError, RecursionError
+    ) as error:  # fmt: skip
         # A timeout, a network error, or a reply that the Supervisor cannot read.
+        # Deeply nested JSON gives a RecursionError, which is not a ValueError.
         raise PollFailed(f"{type(error).__name__}: {error}") from None
 
 
@@ -403,11 +406,11 @@ class Supervisor:
         self.next_poll_at = self.started_at  # The first poll is immediate.
         self.idle_since = self.started_at  # The idle clock starts with the Supervisor.
         self.workers = {}  # job ID -> the worker process that runs
-        self.started_jobs = set()  # each job ID of the current Run that had its start
+        self.started_jobs = set()  # each job ID of the last good reply that had its start
         self.assignments = []  # the Assignments of the last good reply
         self.run_deadline = None
         self.run_id = None  # the Run ID of the Assignments that the Supervisor saw last
-        self.tokens = set()  # each worker token of the current Run
+        self.tokens = set()  # each worker token that the log hides
         self._build_patterns()
         self.stop_requested_at = None  # the time of the first SIGTERM
         self.draining = False
@@ -438,6 +441,9 @@ class Supervisor:
         self.output_pattern = _pattern(hidden)
         # A log line is JSON, so it holds the JSON form of each value.
         self.line_pattern = _pattern(json.dumps(value)[1:-1] for value in hidden)
+        # Python keeps each compiled pattern in a cache of the process. Without
+        # this, the patterns before these, with their tokens, stay in memory.
+        re.purge()
 
     # --------------------------------------------------------------- the loop
 
@@ -500,33 +506,37 @@ class Supervisor:
             return
         self.assignments = reply.assignments
         self.run_deadline = reply.run_deadline
-        # The tokens of the Run before stay hidden until its sweep is done.
+        # The new tokens are hidden first. The tokens before them stay hidden
+        # until `_forget`, which for a new Run comes after the sweep.
         self._set_tokens(self.tokens | {item.worker_token for item in reply.assignments})
         if self.stop_requested_at is not None:
             # After SIGTERM the Supervisor starts no new worker process. The
             # signal can arrive while the poll waits for its reply.
+            self._forget()
             return
         if reply.assignments:
             run_id = reply.assignments[0].run_id
-            new_run = self.run_id is not None and run_id != self.run_id
-            if new_run and not self._sweep():
-                return
+            if self.run_id is not None and run_id != self.run_id:
+                if not self._sweep():
+                    return
+            self._forget()
             if self.stop_requested_at is not None:
                 return  # SIGTERM can also arrive during the sweep.
-            if new_run:
-                self._forget_the_run_before()
             self.run_id = run_id
         self._start_workers()
 
-    def _forget_the_run_before(self):
-        """Keep the worker tokens and the started job IDs of the current Run only.
+    def _forget(self):
+        """Keep only the worker tokens and the started job IDs of the last good reply.
 
-        Without this, both sets grow with each Run for the life of the Loop
-        task. The sweep killed each process of the Run before, and the log has
-        its last output, so its tokens can reach the log no more. The backend
-        does not give an Assignment of an older Run again. A worker process
-        that is not collected yet keeps its token and its job ID.
+        Without this, both sets grow for the life of the Loop task. With it,
+        they hold at most the Assignments of one reply and the worker processes
+        that run, whatever the backend sends. A worker process that runs keeps
+        its token hidden and its job ID started, because its output can still
+        reach the log. A reply with no Assignment forgets nothing, so the job
+        IDs of a Run stay started until a different reply comes.
         """
+        if not self.assignments:
+            return
         jobs = {item.job_id for item in self.assignments} | set(self.workers)
         self.started_jobs &= jobs
         self._set_tokens(

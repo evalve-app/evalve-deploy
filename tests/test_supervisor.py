@@ -1190,6 +1190,13 @@ class LimitTest(SupervisorCase):
 
         self.assertEqual(supervisor._read_reply(Pieces(b"0123456789" * 5)), b"0123456789" * 5)
 
+    def test_a_reply_of_deeply_nested_json_is_a_failed_poll_that_changes_nothing(self):
+        item = self.running()
+        # The deepest reply that the byte limit permits. Python raises a
+        # RecursionError for it, or in a later version a different error.
+        self.backend.reply = (200, b"[" * supervisor.MAX_REPLY_BYTES)
+        self.assert_failed_poll(item, "Error")
+
     def test_a_reply_with_more_than_1000_assignments_is_a_failed_poll_that_changes_nothing(self):
         self.assertEqual(supervisor.MAX_ASSIGNMENTS, 1000)
         item = self.running()
@@ -1227,6 +1234,65 @@ class LimitTest(SupervisorCase):
 
 
 class MemoryTest(SupervisorCase):
+    def cached_patterns(self, text):
+        """Each pattern in the pattern cache of Python that holds this text."""
+        found = []
+        for name in ("_cache", "_cache2"):
+            for key in getattr(supervisor.re, name, {}):
+                found += [part for part in key if isinstance(part, str) and text in part]
+        return found
+
+    def test_an_assignment_that_the_backend_gives_no_more_is_forgotten_after_its_worker_exits(self):
+        self.assign("a", "b")
+        item = self.supervisor()
+        item.step()
+        self.record("a")
+        self.record("b")
+        # The reply of the same Run holds `a` no more, and the worker process of `a` still runs.
+        self.assign("b")
+        self.after(item, 2)
+        self.assertEqual(item.tokens, {"token-of-a", "token-of-b"})
+        self.assertEqual(item.started_jobs, {"a", "b"})
+        self.release("a")
+        self.step_until_exit(item, "a")
+        self.after(item, 2)
+        self.assertEqual(item.tokens, {"token-of-b"})
+        self.assertEqual(item.started_jobs, {"b"})
+        self.assertEqual(self.events("sweep"), [])
+
+    def test_new_assignments_at_each_poll_of_one_run_do_not_grow_the_memory(self):
+        item = self.supervisor()
+        for poll in range(30):
+            jobs = [f"poll{poll}job{number}" for number in range(5)]
+            self.assign(*jobs, run="run-1")
+            self.backend.reply[1]["run_deadline"] = None  # No worker process starts.
+            self.after(item, 2)
+            self.assertEqual(item.tokens, {f"token-of-{job}" for job in jobs})
+            self.assertEqual(item.started_jobs, set())
+        self.assertEqual(self.events("poll_failed"), [])
+        for pattern in (item.output_pattern, item.line_pattern):
+            self.assertNotIn("poll0job0", pattern.pattern)
+            self.assertIn("poll29job4", pattern.pattern)
+
+    def test_the_pattern_cache_of_python_holds_no_token_of_a_reply_before(self):
+        supervisor.re.compile("a-marker-for-this-test")
+        if not self.cached_patterns("a-marker-for-this-test"):
+            self.skipTest("This Python shows no pattern cache.")
+        self.plan("first", "exit:0")
+        self.assign("first", run="run-1")
+        item = self.supervisor()
+        item.step()
+        self.step_until_exit(item, "first")
+        self.assign("second", run="run-2")
+        self.after(item, 2)
+        self.record("second")
+        self.assertEqual(item.tokens, {"token-of-second"})
+        self.assertEqual(self.cached_patterns("first"), [])
+        self.assertEqual(self.cached_patterns("a-marker-for-this-test"), [])
+        # The patterns that the Supervisor uses do not come from the cache.
+        item.log("note", text="token-of-second")
+        self.assertEqual(self.events("note")[0]["text"], "***")
+
     def test_a_new_run_forgets_the_tokens_and_the_job_ids_of_the_run_before(self):
         self.plan("a", "exit:0")
         self.plan("b", "ignore")
