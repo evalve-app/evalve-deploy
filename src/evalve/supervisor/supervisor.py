@@ -54,10 +54,15 @@ POLL_TIMEOUT_SECONDS = 10
 MAX_REPLY_BYTES = 1024 * 1024
 # One Assignment for each Replay of the Run. This is not the number of worker
 # processes that run at the same time: `EVALVE_MAX_REPLAYS` sets that. A Run
-# with more Replays than this cannot start on a Loop task.
+# with more Replays than this cannot complete on a Loop task.
 MAX_ASSIGNMENTS = 1000
 # For the Run ID, the job ID, the worker ID and the worker token.
 MAX_FIELD_CHARACTERS = 4096
+# The job ID is also the name of a directory, and Linux permits 255 bytes.
+MAX_JOB_ID_BYTES = 255
+# The body of a reply is read in pieces of this size, with a look at the clock
+# between two pieces.
+REPLY_CHUNK_BYTES = 64 * 1024
 # A worker process that still runs this long after the Run deadline is killed.
 DEADLINE_GRACE_SECONDS = 30
 # The longest drain after SIGTERM. It must stay below the `stopTimeout` of the
@@ -167,6 +172,10 @@ class Assignment:
         # The job ID is the name of the private directory.
         if "/" in self.job_id or self.job_id in (".", ".."):
             raise ValueError("job_id")
+        # A longer name can never be a directory: the start of its worker
+        # process would fail at each poll and hold back each Assignment after it.
+        if len(self.job_id.encode()) > MAX_JOB_ID_BYTES:
+            raise ValueError(f"job_id is longer than {MAX_JOB_ID_BYTES} bytes")
 
 
 def _field(item, name):
@@ -194,10 +203,20 @@ class Reply:
         if len(items) > MAX_ASSIGNMENTS:
             raise ValueError(f"more than {MAX_ASSIGNMENTS} Assignments")
         self.assignments = [Assignment(item) for item in items]
+        # The sweep and the limit of one Run need each Assignment of a reply
+        # to be of the same Run.
+        runs = {item.run_id for item in self.assignments}
+        if len(runs) > 1:
+            raise ValueError("Assignments of more than one Run")
+        self.run_id = runs.pop() if runs else None
 
 
 def _timestamp(text):
-    moment = datetime.fromisoformat(text)
+    try:
+        moment = datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        # The error of Python holds the text. No part of a reply goes to the log.
+        raise ValueError("run_deadline") from None
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     return moment.timestamp()
@@ -224,6 +243,7 @@ class PollRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 def poll(settings, last, timeout=POLL_TIMEOUT_SECONDS):
     """Send one poll. Return a Reply, or raise Refused or PollFailed."""
+    end = time.monotonic() + timeout
     try:
         request = urllib.request.Request(
             f"{settings.backend_url}/v1/loops/{settings.loop_id}/task/poll",
@@ -236,7 +256,7 @@ def poll(settings, last, timeout=POLL_TIMEOUT_SECONDS):
         )
         opener = urllib.request.build_opener(PollRedirectHandler())
         with opener.open(request, timeout=timeout) as response:
-            return Reply(json.loads(_read_reply(response)))
+            return Reply(json.loads(_read_reply(response, end)))
     except urllib.error.HTTPError as error:
         error.close()
         if error.code in REFUSED_STATUSES:
@@ -250,16 +270,22 @@ def poll(settings, last, timeout=POLL_TIMEOUT_SECONDS):
         raise PollFailed(f"{type(error).__name__}: {error}") from None
 
 
-def _read_reply(response):
-    """Read the body of a reply. Stop at the first byte over the limit.
+def _read_reply(response, end):
+    """Read the body of a reply. Stop at the first byte over the limit, and at `end`.
 
     The Supervisor never holds more than the limit and one byte, and it parses
-    no part of a reply that is too large.
+    no part of a reply that is too large. The timeout of the connection is for
+    each read and not for the reply, so a body that comes slowly could hold the
+    Supervisor in one poll. `end` is a time of `time.monotonic`.
     """
     chunks = []
     left = MAX_REPLY_BYTES + 1
     while left:
-        chunk = response.read(left)
+        if time.monotonic() >= end:
+            raise TimeoutError("the reply did not end in the time of a poll")
+        # `read1` returns after one read of the connection, so the clock is
+        # looked at between two pieces.
+        chunk = response.read1(min(left, REPLY_CHUNK_BYTES))
         if not chunk:
             return b"".join(chunks)
         chunks.append(chunk)
@@ -406,10 +432,14 @@ class Supervisor:
         self.next_poll_at = self.started_at  # The first poll is immediate.
         self.idle_since = self.started_at  # The idle clock starts with the Supervisor.
         self.workers = {}  # job ID -> the worker process that runs
-        self.started_jobs = set()  # each job ID of the last good reply that had its start
+        self.started_jobs = set()  # each job ID of the current Run that had its start
         self.assignments = []  # the Assignments of the last good reply
         self.run_deadline = None
-        self.run_id = None  # the Run ID of the Assignments that the Supervisor saw last
+        self.run_id = None  # the Run ID of the current Run: the last Run that began here
+        # Each job ID and each worker token that a good reply held for the
+        # current Run. Each set has at most MAX_ASSIGNMENTS entries.
+        self.run_jobs = set()
+        self.run_tokens = set()
         self.tokens = set()  # each worker token that the log hides
         self._build_patterns()
         self.stop_requested_at = None  # the time of the first SIGTERM
@@ -504,43 +534,65 @@ class Supervisor:
             # The workers continue, the clocks continue, and the next poll follows.
             self.log("poll_failed", error=str(failure))
             return
+        jobs = {item.job_id for item in reply.assignments}
+        tokens = {item.worker_token for item in reply.assignments}
+        same_run = reply.run_id is not None and reply.run_id == self.run_id
+        if same_run and MAX_ASSIGNMENTS < max(
+            len(self.run_jobs | jobs), len(self.run_tokens | tokens)
+        ):
+            # The Supervisor keeps each token of a Run up to its end. This limit
+            # holds that memory to one Run, whatever the backend sends. The
+            # backend gives each job of a Run one Assignment with one token.
+            error = f"more than {MAX_ASSIGNMENTS} job IDs or worker tokens in one Run"
+            self.log("poll_failed", error=error)
+            return
         self.assignments = reply.assignments
         self.run_deadline = reply.run_deadline
-        # The new tokens are hidden first. The tokens before them stay hidden
-        # until `_forget`, which for a new Run comes after the sweep.
-        self._set_tokens(self.tokens | {item.worker_token for item in reply.assignments})
+        if same_run:
+            self.run_jobs |= jobs
+            self.run_tokens |= tokens
+        # The new tokens are hidden before a worker process gets one.
+        self._hide_tokens()
         if self.stop_requested_at is not None:
             # After SIGTERM the Supervisor starts no new worker process. The
             # signal can arrive while the poll waits for its reply.
-            self._forget()
             return
-        if reply.assignments:
-            run_id = reply.assignments[0].run_id
-            if self.run_id is not None and run_id != self.run_id:
+        if reply.run_id is not None:
+            if self.run_id is not None and not same_run:
                 if not self._sweep():
                     return
-            self._forget()
             if self.stop_requested_at is not None:
                 return  # SIGTERM can also arrive during the sweep.
-            self.run_id = run_id
+            if not same_run:
+                self._begin_run(reply.run_id, jobs, tokens)
         self._start_workers()
 
-    def _forget(self):
-        """Keep only the worker tokens and the started job IDs of the last good reply.
+    def _begin_run(self, run_id, jobs, tokens):
+        """Forget the worker tokens and the started job IDs of the Run before.
 
-        Without this, both sets grow for the life of the Loop task. With it,
-        they hold at most the Assignments of one reply and the worker processes
-        that run, whatever the backend sends. A worker process that runs keeps
-        its token hidden and its job ID started, because its output can still
-        reach the log. A reply with no Assignment forgets nothing, so the job
-        IDs of a Run stay started until a different reply comes.
+        Without this, they grow with each Run for the life of the Loop task.
+        For a new Run the sweep came first: it killed each process of the Run
+        before, and the log has its last output. A worker process that is not
+        collected yet keeps its job ID started, and `_hide_tokens` keeps its
+        token hidden.
         """
-        if not self.assignments:
-            return
-        jobs = {item.job_id for item in self.assignments} | set(self.workers)
-        self.started_jobs &= jobs
+        self.run_id = run_id
+        self.run_jobs = jobs
+        self.run_tokens = tokens
+        self.started_jobs &= jobs | set(self.workers)
+        self._hide_tokens()
+
+    def _hide_tokens(self):
+        """Hide each worker token that can still reach the log.
+
+        These are the tokens of the current Run, of the last good reply (it can
+        be of a Run that did not begin yet), and of each worker process that is
+        not collected. A token of the current Run stays hidden up to the end
+        of the Run, also when the backend gives its Assignment no more.
+        """
         self._set_tokens(
-            {item.worker_token for item in self.assignments}
+            self.run_tokens
+            | {item.worker_token for item in self.assignments}
             | {worker.token for worker in self.workers.values()}
         )
 

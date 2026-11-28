@@ -1170,25 +1170,49 @@ class LimitTest(SupervisorCase):
         class Endless:
             given = 0
 
-            def read(self, size):
+            def read1(self, size):
                 self.given += size
                 return b"x" * size
 
         response = Endless()
         with self.assertRaisesRegex(ValueError, "larger than"):
-            supervisor._read_reply(response)
+            supervisor._read_reply(response, time.monotonic() + 60)
         self.assertEqual(response.given, supervisor.MAX_REPLY_BYTES + 1)
+
+    def test_the_read_of_a_reply_that_comes_slowly_stops_at_the_end_of_the_poll(self):
+        class Slow:
+            pieces = 0
+
+            def read1(self, size):
+                self.pieces += 1
+                if self.pieces > 100:
+                    raise AssertionError("The read did not stop at the end of the poll.")
+                time.sleep(0.05)
+                return b"x"
+
+        response = Slow()
+        started = time.monotonic()
+        with self.assertRaisesRegex(TimeoutError, "did not end"):
+            supervisor._read_reply(response, started + 0.2)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertLess(response.pieces, 10)
+        # After the end of the poll, the Supervisor reads no piece.
+        late = Slow()
+        with self.assertRaises(TimeoutError):
+            supervisor._read_reply(late, time.monotonic() - 1)
+        self.assertEqual(late.pieces, 0)
 
     def test_a_reply_that_arrives_in_pieces_is_read_to_its_end(self):
         class Pieces:
             def __init__(self, data):
                 self.data = data
 
-            def read(self, size):
+            def read1(self, size):
                 piece, self.data = self.data[: min(size, 7)], self.data[min(size, 7) :]
                 return piece
 
-        self.assertEqual(supervisor._read_reply(Pieces(b"0123456789" * 5)), b"0123456789" * 5)
+        data = b"0123456789" * 5
+        self.assertEqual(supervisor._read_reply(Pieces(data), time.monotonic() + 60), data)
 
     def test_a_reply_of_deeply_nested_json_is_a_failed_poll_that_changes_nothing(self):
         item = self.running()
@@ -1196,6 +1220,45 @@ class LimitTest(SupervisorCase):
         # RecursionError for it, or in a later version a different error.
         self.backend.reply = (200, b"[" * supervisor.MAX_REPLY_BYTES)
         self.assert_failed_poll(item, "Error")
+
+    def test_a_run_deadline_that_is_no_time_is_a_failed_poll_and_its_text_is_not_in_the_log(self):
+        item = self.running()
+        for deadline in ("x" * 5000, "2027-13-45T00:00:00Z", 12, ["x"]):
+            with self.subTest(deadline=str(deadline)[:20]):
+                self.assign("new", run="run-2")
+                self.backend.reply[1]["run_deadline"] = deadline
+                self.assert_failed_poll(item, "ValueError: run_deadline")
+                error = self.events("poll_failed")[-1]["error"]
+                self.assertEqual(error, "ValueError: run_deadline")
+        self.assertNotIn("xxxx", self.out.getvalue())
+        self.assertNotIn("2027-13-45", self.out.getvalue())
+
+    def test_a_reply_with_assignments_of_two_runs_is_a_failed_poll_that_changes_nothing(self):
+        item = self.running()
+        self.assign("a", "new")
+        self.backend.reply[1]["assignments"][1]["run_id"] = "run-2"
+        self.assert_failed_poll(item, "Assignments of more than one Run")
+
+    def test_a_job_id_of_more_than_255_bytes_is_a_failed_poll_that_changes_nothing(self):
+        self.assertEqual(supervisor.MAX_JOB_ID_BYTES, 255)
+        item = self.running()
+        for job in ("j" * 256, "\u20ac" * 86):  # 256 bytes, and 86 characters of 3 bytes
+            with self.subTest(characters=len(job)):
+                self.assign("new", run="run-2")
+                self.backend.reply[1]["assignments"][0]["job_id"] = job
+                self.assert_failed_poll(item, "job_id is longer than 255 bytes")
+
+    def test_a_job_id_of_255_bytes_gets_its_worker_process_and_its_directory(self):
+        job = "j" * 255
+        self.assign("long")
+        self.backend.reply[1]["assignments"][0]["job_id"] = job
+        item = self.supervisor()
+        item.step()
+        self.record("long")
+        self.assertEqual(self.events("poll_failed"), [])
+        self.assertEqual(self.events("worker_start_failed"), [])
+        self.assertEqual(os.listdir(self.replays), [job])
+        self.assertEqual(list(item.workers), [job])
 
     def test_a_reply_with_more_than_1000_assignments_is_a_failed_poll_that_changes_nothing(self):
         self.assertEqual(supervisor.MAX_ASSIGNMENTS, 1000)
@@ -1242,37 +1305,91 @@ class MemoryTest(SupervisorCase):
                 found += [part for part in key if isinstance(part, str) and text in part]
         return found
 
-    def test_an_assignment_that_the_backend_gives_no_more_is_forgotten_after_its_worker_exits(self):
+    def test_an_assignment_that_the_backend_gives_no_more_stays_hidden_and_started(self):
         self.assign("a", "b")
         item = self.supervisor()
         item.step()
         self.record("a")
         self.record("b")
-        # The reply of the same Run holds `a` no more, and the worker process of `a` still runs.
+        self.release("a")
+        self.step_until_exit(item, "a")
+        # The reply of the same Run holds `a` no more, and its worker process exited.
         self.assign("b")
         self.after(item, 2)
         self.assertEqual(item.tokens, {"token-of-a", "token-of-b"})
         self.assertEqual(item.started_jobs, {"a", "b"})
-        self.release("a")
-        self.step_until_exit(item, "a")
+        item.log("note", text="token-of-a")
+        self.assertEqual(self.events("note")[0]["text"], "***")
+        # The backend gives `a` again: it gets no second start.
+        self.assign("a", "b")
         self.after(item, 2)
-        self.assertEqual(item.tokens, {"token-of-b"})
-        self.assertEqual(item.started_jobs, {"b"})
-        self.assertEqual(self.events("sweep"), [])
-
-    def test_new_assignments_at_each_poll_of_one_run_do_not_grow_the_memory(self):
-        item = self.supervisor()
-        for poll in range(30):
-            jobs = [f"poll{poll}job{number}" for number in range(5)]
-            self.assign(*jobs, run="run-1")
-            self.backend.reply[1]["run_deadline"] = None  # No worker process starts.
-            self.after(item, 2)
-            self.assertEqual(item.tokens, {f"token-of-{job}" for job in jobs})
-            self.assertEqual(item.started_jobs, set())
+        self.assertEqual(self.starts("a"), 1)
         self.assertEqual(self.events("poll_failed"), [])
-        for pattern in (item.output_pattern, item.line_pattern):
-            self.assertNotIn("poll0job0", pattern.pattern)
-            self.assertIn("poll29job4", pattern.pattern)
+
+    def reply_with(self, jobs, run="run-1", token="token-of-{}"):
+        """Set a reply with these jobs and no Run deadline, so no worker process starts."""
+        self.assign(*jobs, run=run)
+        self.backend.reply[1]["run_deadline"] = None
+        for item in self.backend.reply[1]["assignments"]:
+            item["worker_token"] = token.format(item["job_id"])
+
+    def test_one_run_has_a_limit_of_1000_job_ids(self):
+        item = self.supervisor()
+        self.reply_with([f"first{number}" for number in range(600)])
+        self.after(item, 2)
+        self.assertEqual(len(item.tokens), 600)
+        assignments, tokens = item.assignments, set(item.tokens)
+        # 600 other jobs for the same Run: 1,200 is over the limit.
+        self.reply_with([f"second{number}" for number in range(600)])
+        self.after(item, 2)
+        failed = self.events("poll_failed")
+        self.assertEqual(len(failed), 1)
+        self.assertIn("more than 1000 job IDs or worker tokens in one Run", failed[0]["error"])
+        self.assertIs(item.assignments, assignments)
+        self.assertEqual(item.tokens, tokens)
+        self.assertEqual(len(item.run_jobs), 600)
+        self.assertIsNone(item.exit_code)
+        # 400 other jobs are exactly the limit.
+        self.reply_with([f"third{number}" for number in range(400)])
+        self.after(item, 2)
+        self.assertEqual(len(self.events("poll_failed")), 1)
+        self.assertEqual((len(item.run_jobs), len(item.run_tokens), len(item.tokens)), (1000,) * 3)
+        # A different Run is not over the limit: the Supervisor forgets the Run before.
+        self.reply_with([f"fourth{number}" for number in range(1000)], run="run-2")
+        self.after(item, 2)
+        self.assertEqual(len(self.events("poll_failed")), 1)
+        self.assertEqual((len(item.run_jobs), len(item.run_tokens), len(item.tokens)), (1000,) * 3)
+        self.assertEqual(item.run_id, "run-2")
+
+    def test_one_run_has_a_limit_of_1000_worker_tokens(self):
+        jobs = [f"job{number}" for number in range(400)]
+        item = self.supervisor()
+        for poll in range(4):
+            # The same jobs, with a new token for each job at each poll.
+            self.reply_with(jobs, token=f"poll{poll}-token-of-{{}}")
+            self.after(item, 2)
+        self.assertEqual(len(self.events("poll_failed")), 2)
+        self.assertEqual(len(item.run_jobs), 400)
+        self.assertEqual(len(item.run_tokens), 800)
+        self.assertIn("poll1-token-of-job0", item.tokens)
+        self.assertNotIn("poll2-token-of-job0", item.tokens)
+
+    def test_after_sigterm_the_replies_of_other_runs_do_not_grow_the_memory(self):
+        self.plan("a", "drain")
+        self.assign("a", run="run-1")
+        item = self.supervisor()
+        item.step()
+        self.record("a")
+        item.request_stop()
+        item.step()
+        for run in range(2, 12):
+            self.assign(f"job{run}", run=f"run-{run}")
+            self.after(item, 2)
+            # The token of the Run that runs, and the token of the last reply.
+            self.assertEqual(item.tokens, {"token-of-a", f"token-of-job{run}"})
+        self.assertEqual(item.run_id, "run-1")
+        self.assertEqual(item.started_jobs, {"a"})
+        self.assertEqual(self.events("sweep"), [])
 
     def test_the_pattern_cache_of_python_holds_no_token_of_a_reply_before(self):
         supervisor.re.compile("a-marker-for-this-test")
