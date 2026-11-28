@@ -20,6 +20,7 @@ import tempfile
 import threading
 import tomllib
 import uuid
+from functools import cached_property
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from http.client import HTTPException
@@ -469,6 +470,17 @@ class Engine:
 
     def call(self, *arguments: str, **kwargs):
         return self.run([self.name, *arguments], **kwargs)
+
+    @cached_property
+    def podman(self) -> bool:
+        """Fedora's podman-docker gives Podman the name docker."""
+        if self.name == "podman":
+            return True
+        try:
+            version = self.call("--version", timeout=15)
+        except subprocess.TimeoutExpired as exc:
+            raise EvalveError(f"{self.name} --version did not end in 15 seconds.") from exc
+        return version.returncode == 0 and version.stdout.lower().startswith("podman")
 
     def inspect(self, image: str) -> dict:
         record = self._inspect(image)
@@ -941,7 +953,9 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
             )
             final_name = candidate
         if publication is not None:
-            publish.publish(publication, engine, args, image, tag, commit)
+            publish.publish(
+                publication, engine, args, image, tag, commit, directory
+            )
             # A cleanup that fails must not hide the new agent version.
             publish.report(publication)
     except BaseException as exc:

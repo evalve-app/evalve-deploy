@@ -167,6 +167,15 @@ def arguments(*extra):
     )
 
 
+def only(*programs):
+    """Put only these programs on the PATH of the build."""
+    return patch.object(
+        build.shutil,
+        "which",
+        side_effect=lambda name: f"/bin/{name}" if name in programs else None,
+    )
+
+
 class PushTest(unittest.TestCase):
     def setUp(self):
         self.services = Services()
@@ -182,13 +191,7 @@ class PushTest(unittest.TestCase):
         self.environment.start()
         self.addCleanup(self.environment.stop)
         for target in (
-            patch.object(
-                build.shutil,
-                "which",
-                side_effect=lambda name: (
-                    f"/bin/{name}" if name in ("git", "docker") else None
-                ),
-            ),
+            only("git", "docker"),
             patch.object(publish.time, "sleep"),
             patch.object(publish.sys, "stdin", Mock(isatty=Mock(return_value=False))),
             patch.object(publish.getpass, "getpass", side_effect=AssertionError),
@@ -305,37 +308,39 @@ class PushTest(unittest.TestCase):
             self.registered()["run_spec"]["env"]["EVALVE_AGENT_IMAGE_DIGEST"], DIGEST
         )
 
-    def test_with_podman_the_digest_is_the_one_that_the_push_writes(self):
-        # Podman lists the digest of its local manifest for the name. Its push
-        # compresses the layers, so the registry has a different digest.
-        self.programs.digests = [f"{REGISTRY}/{REPOSITORY}@sha256:{'e' * 64}"]
-        with patch.object(
-            build.shutil,
-            "which",
-            side_effect=lambda name: f"/bin/{name}" if name in ("git", "podman") else None,
-        ):
-            self.execute()
+    def assert_the_digest_that_the_push_writes_is_registered(self, engine):
         [(argv, _)] = self.programs.commands("push")
-        self.assertEqual(argv[:3], ["podman", "push", "--digestfile"])
+        self.assertEqual(argv[:3], [engine, "push", "--digestfile"])
+        self.assertFalse(os.path.exists(argv[3]), "The digest file must not remain.")
         self.assertEqual(
             self.registered()["run_spec"]["env"]["EVALVE_AGENT_IMAGE_DIGEST"], DIGEST
         )
 
-    def test_with_podman_a_digest_file_with_no_digest_stops_after_the_push(self):
+    def test_with_podman_the_digest_is_the_one_that_the_push_writes(self):
+        # Podman lists the digest of its local manifest for the name. Its push
+        # compresses the layers, so the registry has a different digest.
+        self.programs.digests = [f"{REGISTRY}/{REPOSITORY}@sha256:{'e' * 64}"]
+        with only("git", "podman"):
+            self.execute()
+        self.assert_the_digest_that_the_push_writes_is_registered("podman")
+
+    def test_podman_with_the_name_docker_also_gets_the_digest_that_the_push_writes(self):
+        # Fedora's podman-docker gives Podman the name docker.
+        self.programs.digests = [f"{REGISTRY}/{REPOSITORY}@sha256:{'e' * 64}"]
+        self.programs.override = lambda argv, _: (
+            subprocess.CompletedProcess(argv, 0, "podman version 5.8.9\n", "")
+            if argv[1:] == ["--version"]
+            else None
+        )
+        self.execute()
+        self.assert_the_digest_that_the_push_writes_is_registered("docker")
+
+    def test_with_podman_a_digest_file_with_no_valid_digest_stops_after_the_push(self):
         for written in ("", "sha256:short\n", f"{REGISTRY}/{REPOSITORY}@{DIGEST}"):
-            with (
-                self.subTest(written=written),
-                patch.object(
-                    build.shutil,
-                    "which",
-                    side_effect=lambda name: (
-                        f"/bin/{name}" if name in ("git", "podman") else None
-                    ),
-                ),
-            ):
+            with self.subTest(written=written), only("git", "podman"):
                 self.programs = Engine()
                 self.programs.written = written
-                message = self.refused("podman reported no single digest")
+                message = self.refused("podman wrote no valid digest")
                 self.assertIn(UNREGISTERED, message)
         self.assertEqual(
             self.services.calls("POST", f"/api/v1/agents/{AGENT_ID}/versions"), []

@@ -269,13 +269,16 @@ class RegistryTest(unittest.TestCase):
         # published port at its own loopback address. An engine accepts HTTP
         # only for a loopback registry.
         host = f"127.0.0.1:{random.randint(20000, 60000)}"
+        settings = Path(
+            self.enterContext(tempfile.TemporaryDirectory(prefix="evalve-engine-test-"))
+        )
         # Podman accepts HTTP only for a registry that its registries.conf
         # marks as insecure, also at a loopback address. Docker ignores this.
-        settings = tempfile.TemporaryDirectory(prefix="evalve-engine-test-")
-        self.addCleanup(settings.cleanup)
-        conf = Path(settings.name) / "registries.conf"
-        conf.write_text(f'[[registry]]\nlocation = "{host}"\ninsecure = true\n')
-        self.enterContext(patch.dict(os.environ, CONTAINERS_REGISTRIES_CONF=str(conf)))
+        registries = settings / "registries.conf"
+        registries.write_text(f'[[registry]]\nlocation = "{host}"\ninsecure = true\n')
+        self.enterContext(
+            patch.dict(os.environ, CONTAINERS_REGISTRIES_CONF=str(registries))
+        )
 
         def in_registry(*wget):
             return engine.call(
@@ -313,7 +316,9 @@ class RegistryTest(unittest.TestCase):
             args = arguments()
             publication = publish.prepare(args, services.url, KEY)
             with redirect_stdout(io.StringIO()):
-                publish.publish(publication, engine, args, image, tag, "a" * 40)
+                publish.publish(
+                    publication, engine, args, image, tag, "a" * 40, settings
+                )
             headers = in_registry(
                 "-S",
                 "--header",

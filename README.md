@@ -316,17 +316,20 @@ under the locked `/tmp`. Fargate Loop tasks have no emulator.
 
 Podman gives the same base layers as Docker and the same results for the
 checks, also rootless (compared on x86_64 Linux with Podman 5.8.9 and
-Docker 29.10.1). Two commands are different for Podman:
+Docker 29.10.1). Two points come from Podman:
 
-- The command pulls the base image by its full name,
-  `docker.io/zenmldocker/kitaru-worker:<server version>`, with both engines.
-  With `short-name-mode = "enforcing"` (the Fedora default), Podman refuses a
-  short name in a pull with no terminal. The `FROM` line of the team can keep
-  the short name: the build finds the pulled image.
-- The push writes the digest to a temporary file (`push --digestfile`). Podman
-  shows the digest of its local manifest in `RepoDigests`, and its push
-  compresses the layers, so the registry has a different digest. Docker has
-  no `--digestfile`, and its `RepoDigests` has the digest of the registry.
+- With both engines, the command pulls the base image by its full name,
+  `docker.io/zenmldocker/kitaru-worker:<server version>`. With
+  `short-name-mode = "enforcing"` (the Fedora default), Podman refuses a short
+  name in a pull with no terminal. The `FROM` line of the team can keep the
+  short name: the build finds the pulled image.
+- One command is different for Podman: the push writes the digest to a file
+  in the temporary directory (`push --digestfile`). Podman shows the digest of
+  its local manifest in `RepoDigests`, and its push compresses the layers, so
+  the registry has a different digest. Docker has no `--digestfile`, and its
+  `RepoDigests` has the digest of the registry. A `docker` that is Podman
+  (Fedora's `podman-docker`) also gets `--digestfile`: the command reads the
+  first line of `docker --version`.
 
 Podman names a local image `localhost/evalve-agent-image:<tag>`. Its image ID
 has no `sha256:` prefix. The registered digest has the form
@@ -387,6 +390,8 @@ that marks the test registry as insecure. A registry outage or rate
 limit can fail these checks. When neither engine is installed, only these
 tests are skipped. Run them on their own with
 `PYTHONPATH=src python3 -m unittest discover -s tests -p test_build_engine.py`.
+With both engines installed, the tests use Docker. To test Podman, run them
+with a `PATH` that has no `docker`.
 
 To run all checks before each commit, enable the hook one time per clone:
 

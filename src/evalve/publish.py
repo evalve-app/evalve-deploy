@@ -15,10 +15,10 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 from dataclasses import dataclass, field
 from http.client import HTTPException
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
@@ -32,7 +32,6 @@ REPLY_BYTES = 65_536
 CREDENTIAL_ATTEMPTS = 3
 RETRY_SECONDS = 5
 LOGIN_SECONDS = 60
-NO_DIGEST = "{engine} reported no single digest for the pushed agent image."
 # A copy of the secret name rule of Kitaru 0.27.6. Kitaru checks a name only
 # when it makes the secret, and the command makes a secret after the push.
 SECRET_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9_-]{0,253}[A-Za-z0-9])?")
@@ -217,14 +216,6 @@ def valid(pattern: re.Pattern, value) -> bool:
     return isinstance(value, str) and pattern.fullmatch(value) is not None
 
 
-def read_text(path: str) -> str:
-    try:
-        with open(path, encoding="utf-8") as file:
-            return file.read()
-    except (OSError, UnicodeDecodeError):
-        return ""
-
-
 def check_secret_name(name: str) -> None:
     if not SECRET_NAME.fullmatch(name):
         raise EvalveError(
@@ -282,7 +273,15 @@ def prepare(args, url: str, key: str) -> Publication:
     return Publication(api, args.agent, agent_id, secrets, values, unused)
 
 
-def publish(publication: Publication, engine, args, image: str, tag: str, commit: str):
+def publish(
+    publication: Publication,
+    engine,
+    args,
+    image: str,
+    tag: str,
+    commit: str,
+    directory: Path,
+):
     api = publication.api
     credential = api.push_credential()
     registry, repository = credential["registry"], credential["repository"]
@@ -311,30 +310,25 @@ def publish(publication: Publication, engine, args, image: str, tag: str, commit
     if engine.call("tag", image, target).returncode:
         raise EvalveError("Tagging the agent image for the repository failed.")
     print(f"Pushing {target}…", flush=True)
-    written = None
-    if engine.name == "podman":
-        # Podman lists the digest of its local manifest for the name, and its
-        # push compresses the layers: only --digestfile has the digest that
-        # the registry gives. Docker has no --digestfile; its RepoDigests has it.
-        with tempfile.TemporaryDirectory(prefix="evalve-digest-") as place:
-            file = os.path.join(place, "digest")
-            pushed = engine.call(
-                "push", "--digestfile", file, target, capture_output=False
-            )
-            written = read_text(file)
-    else:
-        pushed = engine.call("push", target, capture_output=False)
+    # Podman lists the digest of its local manifest for the name, and its
+    # push compresses the layers: only --digestfile has the digest that the
+    # registry gives. Docker has no --digestfile; its RepoDigests has it.
+    # The file is in the temporary directory of the build, which the build
+    # removes and reports.
+    podman = engine.podman
+    digest_file = directory / "pushed-digest"
+    flags = ("--digestfile", str(digest_file)) if podman else ()
+    pushed = engine.call("push", *flags, target, capture_output=False)
     if pushed.returncode:
         raise EvalveError(
             f"{engine.name} push failed (exit {pushed.returncode}). The output above has the reason."
         )
     publication.target, publication.tag, publication.pushed = target, tag, True
-    if written is None:
-        publication.digest = pushed_digest(engine, target, f"{registry}/{repository}")
-    elif valid(DIGEST, written.strip()):
-        publication.digest = written.strip()
-    else:
-        raise EvalveError(NO_DIGEST.format(engine=engine.name))
+    publication.digest = (
+        written_digest(engine, digest_file)
+        if podman
+        else pushed_digest(engine, target, f"{registry}/{repository}")
+    )
     for name, value in publication.values.items():
         made = api.make_secret(name, value)
         if made is not None:
@@ -389,8 +383,23 @@ def pushed_digest(engine, target: str, repository: str) -> str:
     except (ValueError, LookupError, AttributeError, TypeError):
         digests = set()
     if len(digests) != 1 or not valid(DIGEST, next(iter(digests))):
-        raise EvalveError(NO_DIGEST.format(engine=engine.name))
+        raise EvalveError(
+            f"{engine.name} reported no single digest for the pushed agent image."
+        )
     return digests.pop()
+
+
+def written_digest(engine, digest_file: Path) -> str:
+    """The digest that the push wrote to --digestfile."""
+    try:
+        digest = digest_file.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        digest = ""
+    if not valid(DIGEST, digest):
+        raise EvalveError(
+            f"{engine.name} wrote no valid digest for the pushed agent image."
+        )
+    return digest
 
 
 def logout(publication: Publication | None, engine) -> str | None:

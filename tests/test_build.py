@@ -258,7 +258,7 @@ class BuildTest(unittest.TestCase):
                 self.execute()
         self.assert_no_build()
 
-    def test_the_base_image_has_a_fully_qualified_name(self):
+    def test_the_base_image_has_its_full_name(self):
         # Podman with short-name-mode "enforcing" (the Fedora default)
         # refuses a short name in a pull that has no terminal.
         self.execute()
@@ -894,9 +894,13 @@ class GitSnapshotTest(unittest.TestCase):
         # A git hook exports GIT_DIR and GIT_INDEX_FILE, which are absolute
         # paths in a linked worktree. With them, the git commands below
         # change the repository that runs the hook, not the temporary one.
-        outside = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        without_git = {
+            name: value
+            for name, value in os.environ.items()
+            if not name.startswith("GIT_")
+        }
         with (
-            patch.dict(os.environ, outside, clear=True),
+            patch.dict(os.environ, without_git, clear=True),
             tempfile.TemporaryDirectory() as temporary,
             tempfile.TemporaryDirectory() as target,
         ):
