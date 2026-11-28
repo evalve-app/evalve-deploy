@@ -312,9 +312,25 @@ network mode that makes the backend reachable on the container's loopback.
 in the image. On an Apple
 Silicon Mac, Docker Desktop's x86 emulator (Rosetta) may exit with code 133
 when a container program reads `/proc/<pid>/cmdline`: Rosetta tries to write
-under the locked `/tmp`. Fargate Loop tasks have no emulator. Podman uses the
-same command forms; its layer/digest parity still needs a real-engine check
-on a machine with Podman installed.
+under the locked `/tmp`. Fargate Loop tasks have no emulator.
+
+Podman gives the same base layers as Docker and the same results for the
+checks, also rootless (compared on x86_64 Linux with Podman 5.8.9 and
+Docker 29.10.1). Two commands are different for Podman:
+
+- The command pulls the base image by its full name,
+  `docker.io/zenmldocker/kitaru-worker:<server version>`, with both engines.
+  With `short-name-mode = "enforcing"` (the Fedora default), Podman refuses a
+  short name in a pull with no terminal. The `FROM` line of the team can keep
+  the short name: the build finds the pulled image.
+- The push writes the digest to a temporary file (`push --digestfile`). Podman
+  shows the digest of its local manifest in `RepoDigests`, and its push
+  compresses the layers, so the registry has a different digest. Docker has
+  no `--digestfile`, and its `RepoDigests` has the digest of the registry.
+
+Podman names a local image `localhost/evalve-agent-image:<tag>`. Its image ID
+has no `sha256:` prefix. The registered digest has the form
+`sha256:<64 hex>` with both engines.
 
 When a cached multi-platform tag inspects as ARM despite an AMD64 pull,
 Evalve requests `image inspect --platform linux/amd64`. An engine that cannot
@@ -363,9 +379,11 @@ The real-engine tests intentionally run automatically whenever Docker or
 Podman is on `PATH`, including in CI. The engine must be running. The first
 pulls `python:3.11-slim` from Docker Hub and builds an AMD64 fixture, so it
 needs registry access and uses emulation on an ARM machine. The second pulls
-`registry:2`, runs it as a container on the network of the engine, pushes a
-small image to it with a real login and logout, and compares the registered
-digest with the digest that the registry gives. A registry outage or rate
+`docker.io/library/registry:2`, runs it as a container on the network of the
+engine, pushes a small image to it with a real login and logout, and compares
+the registered digest with the digest that the registry gives. Podman refuses
+HTTP also for a loopback registry, so the test gives Podman a `registries.conf`
+that marks the test registry as insecure. A registry outage or rate
 limit can fail these checks. When neither engine is installed, only these
 tests are skipped. Run them on their own with
 `PYTHONPATH=src python3 -m unittest discover -s tests -p test_build_engine.py`.
