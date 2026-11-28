@@ -16,4 +16,6 @@ If your agent already records with Kitaru, connect it to Evalve using your own A
 
 If this is your agent's first Kitaru integration, follow the adapter setup for its framework, then use the Evalve URL and key above. [Kitaru recording guide](https://docs.zenml.io/kitaru/adapters/record-in-production)
 
+Before a Loop of your agent runs on AWS, read the [rules and limits of Loops on Fargate for a Teammate](../README.md#for-a-teammate).
+
 If the link expires, the dashboard is unavailable, or your trace does not appear, contact the operator with the agent name and approximate run time. Keep passwords and API keys out of the message.
