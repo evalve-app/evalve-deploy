@@ -640,14 +640,20 @@ class BuildTest(unittest.TestCase):
             self.execute()
 
     def test_cleanup_reports_a_temporary_image_left_by_the_engine(self):
-        for engine_name, prefix in (("docker", ""), ("podman", "localhost/")):
-            with self.subTest(engine=engine_name):
+        for engine_name, version, prefix in (
+            ("docker", "Docker version 29.0.0", ""),
+            ("podman", "podman version 5.8.9", "localhost/"),
+            ("docker", "podman version 5.8.9", "localhost/"),
+        ):
+            with self.subTest(engine=engine_name, version=version):
                 programs = Programs()
                 engine = build.Engine(engine_name, programs)
                 image = f"{engine.prefix}:team"
                 engine.images.append(image)
 
                 def override(argv, _):
+                    if argv[1:] == ["--version"]:
+                        return subprocess.CompletedProcess(argv, 0, version, "")
                     if argv[1:3] == ["image", "rm"]:
                         return subprocess.CompletedProcess(argv, 1, "", "in use")
                     if argv[1:3] == ["image", "ls"]:
@@ -657,6 +663,23 @@ class BuildTest(unittest.TestCase):
 
                 programs.override = override
                 self.assertEqual(engine.cleanup(), [image])
+
+    def test_cleanup_reports_the_image_when_engine_detection_times_out(self):
+        programs = Programs()
+        engine = build.Engine("docker", programs)
+        image = f"{engine.prefix}:team"
+        engine.images.append(image)
+
+        def override(argv, _):
+            if argv[1:] == ["--version"]:
+                raise subprocess.TimeoutExpired(argv, 15)
+            if argv[1:3] == ["image", "rm"]:
+                return subprocess.CompletedProcess(argv, 1, "", "in use")
+            if argv[1:3] == ["image", "ls"]:
+                return subprocess.CompletedProcess(argv, 0, f"localhost/{image}\n", "")
+
+        programs.override = override
+        self.assertEqual(engine.cleanup(), [image])
 
     def test_build_failure_cleans_temporary_context_and_references(self):
         self.programs.override = lambda argv, _: (

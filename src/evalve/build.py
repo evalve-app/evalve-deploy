@@ -630,13 +630,13 @@ class Engine:
                     )
                     references = listing.stdout.splitlines()
                     # Podman qualifies short local image names in its listing.
-                    if self.name == "podman":
+                    if self.podman:
                         references = [
                             name.removeprefix("localhost/") for name in references
                         ]
                     if listing.returncode or image in references:
                         failures.append(image)
-            except (OSError, subprocess.TimeoutExpired):
+            except (OSError, subprocess.TimeoutExpired, EvalveError):
                 failures.append(image)
         return failures
 
