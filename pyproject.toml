@@ -16,8 +16,10 @@ packages = ["src/evalve"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "infra/.terraform.lock.hcl" = "evalve/infra/.terraform.lock.hcl"
+"infra/agent_images.tf" = "evalve/infra/agent_images.tf"
 "infra/bootstrap.sh.tftpl" = "evalve/infra/bootstrap.sh.tftpl"
 "infra/database.tf" = "evalve/infra/database.tf"
+"infra/loop_tasks.tf" = "evalve/infra/loop_tasks.tf"
 "infra/network.tf" = "evalve/infra/network.tf"
 "infra/outputs.tf" = "evalve/infra/outputs.tf"
 "infra/refresh.py" = "evalve/infra/refresh.py"
