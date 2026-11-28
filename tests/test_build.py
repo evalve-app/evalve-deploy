@@ -258,6 +258,21 @@ class BuildTest(unittest.TestCase):
                 self.execute()
         self.assert_no_build()
 
+    def test_the_base_image_has_a_fully_qualified_name(self):
+        # Podman with short-name-mode "enforcing" (the Fedora default)
+        # refuses a short name in a pull that has no terminal.
+        self.execute()
+        base = "docker.io/zenmldocker/kitaru-worker:0.27.6"
+        pulled = [argv[-1] for argv, _ in self.programs.calls if argv[1:2] == ["pull"]]
+        inspected = [
+            argv[-1]
+            for argv, _ in self.programs.calls
+            if argv[1:3] == ["image", "inspect"]
+        ]
+        self.assertEqual(pulled, [base])
+        self.assertIn(base, inspected)
+        self.assertNotIn("zenmldocker/kitaru-worker:0.27.6", inspected)
+
     def test_podman_only_when_docker_is_absent(self):
         with patch.object(
             build.shutil,

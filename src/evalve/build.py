@@ -902,7 +902,9 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
         context = archive_context(
             run, root, commit, directory, args.dockerfile, version
         )
-        base = f"zenmldocker/kitaru-worker:{version}"
+        # A short name fails on Podman with short-name-mode "enforcing" when
+        # the pull has no terminal. The full name has one form for the engines.
+        base = f"docker.io/zenmldocker/kitaru-worker:{version}"
         print(f"Pulling {base} for {PLATFORM}…", flush=True)
         require_success(
             engine.call("pull", "--platform", PLATFORM, base, capture_output=False),
