@@ -1,6 +1,7 @@
 """Small real-engine fixture for the image checks; no Kitaru server needed."""
 
 import io
+import os
 import random
 import re
 import shutil
@@ -9,12 +10,13 @@ import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from evalve import EvalveError, build, publish
 from test_build_push import KEY, Services, arguments, credential
 
 ENGINE = shutil.which("docker") or shutil.which("podman")
-REGISTRY_IMAGE = "registry:2"
+REGISTRY_IMAGE = "docker.io/library/registry:2"
 # A registry answers with the digest of the kind that the request accepts.
 MANIFEST_TYPES = (
     "application/vnd.oci.image.index.v1+json",
@@ -267,6 +269,13 @@ class RegistryTest(unittest.TestCase):
         # published port at its own loopback address. An engine accepts HTTP
         # only for a loopback registry.
         host = f"127.0.0.1:{random.randint(20000, 60000)}"
+        # Podman accepts HTTP only for a registry that its registries.conf
+        # marks as insecure, also at a loopback address. Docker ignores this.
+        settings = tempfile.TemporaryDirectory(prefix="evalve-engine-test-")
+        self.addCleanup(settings.cleanup)
+        conf = Path(settings.name) / "registries.conf"
+        conf.write_text(f'[[registry]]\nlocation = "{host}"\ninsecure = true\n')
+        self.enterContext(patch.dict(os.environ, CONTAINERS_REGISTRIES_CONF=str(conf)))
 
         def in_registry(*wget):
             return engine.call(

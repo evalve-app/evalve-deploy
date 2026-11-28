@@ -139,9 +139,13 @@ class Engine(Programs):
     def __init__(self):
         super().__init__()
         self.digests = None
+        self.written = DIGEST
 
     def __call__(self, argv, **kwargs):
         result = super().__call__(argv, **kwargs)
+        if argv[1] == "push" and "--digestfile" in argv and result.returncode == 0:
+            with open(argv[argv.index("--digestfile") + 1], "w") as file:
+                file.write(self.written)
         pushed = argv[1:3] == ["image", "inspect"] and "/" in argv[-1]
         if pushed and result.returncode == 0 and result.stdout.startswith("["):
             record = json.loads(result.stdout)[0]
@@ -299,6 +303,42 @@ class PushTest(unittest.TestCase):
         self.execute()
         self.assertEqual(
             self.registered()["run_spec"]["env"]["EVALVE_AGENT_IMAGE_DIGEST"], DIGEST
+        )
+
+    def test_with_podman_the_digest_is_the_one_that_the_push_writes(self):
+        # Podman lists the digest of its local manifest for the name. Its push
+        # compresses the layers, so the registry has a different digest.
+        self.programs.digests = [f"{REGISTRY}/{REPOSITORY}@sha256:{'e' * 64}"]
+        with patch.object(
+            build.shutil,
+            "which",
+            side_effect=lambda name: f"/bin/{name}" if name in ("git", "podman") else None,
+        ):
+            self.execute()
+        [(argv, _)] = self.programs.commands("push")
+        self.assertEqual(argv[:3], ["podman", "push", "--digestfile"])
+        self.assertEqual(
+            self.registered()["run_spec"]["env"]["EVALVE_AGENT_IMAGE_DIGEST"], DIGEST
+        )
+
+    def test_with_podman_a_digest_file_with_no_digest_stops_after_the_push(self):
+        for written in ("", "sha256:short\n", f"{REGISTRY}/{REPOSITORY}@{DIGEST}"):
+            with (
+                self.subTest(written=written),
+                patch.object(
+                    build.shutil,
+                    "which",
+                    side_effect=lambda name: (
+                        f"/bin/{name}" if name in ("git", "podman") else None
+                    ),
+                ),
+            ):
+                self.programs = Engine()
+                self.programs.written = written
+                message = self.refused("podman reported no single digest")
+                self.assertIn(UNREGISTERED, message)
+        self.assertEqual(
+            self.services.calls("POST", f"/api/v1/agents/{AGENT_ID}/versions"), []
         )
 
     def test_no_digest_or_two_digests_for_the_repository_stop_after_the_push(self):
