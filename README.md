@@ -353,9 +353,13 @@ point 13 and its Consequences.
 
 - **State outside the Loop task is not isolated.** A Replay sees nothing that
   a different Replay wrote inside the Loop task, with the limit of `/dev/shm`
-  and `/dev/mqueue` below. The database of the agent and the tool results on
-  the Kitaru server are outside the Loop task. A write to an imported session
-  between two Runs changes what the next Run reads.
+  and `/dev/mqueue` below. This isolation is for correctness, not security:
+  code that acts on purpose can get past it in two more ways, which the
+  Consequences of
+  [ADR 0006](docs/adr/0006-an-experiment-of-a-loop-is-a-commit-and-an-agent-version.md)
+  list. The database of the agent and the tool results on the Kitaru server
+  are outside the Loop task. A write to an imported session between two Runs
+  changes what the next Run reads.
 - **An agent writes only below its home directory and its temporary
   directory.** In a Loop task, code of a Replay (the agent, each process that
   it starts, and the evaluators) can write only below `HOME` and `TMPDIR`. A
