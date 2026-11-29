@@ -342,6 +342,86 @@ Evalve requests `image inspect --platform linux/amd64`. An engine that cannot
 resolve the AMD64 image is refused; update the engine or remove the conflicting
 cached platform. Evalve never compares base layers from different architectures.
 
+## Loops on Fargate: rules and limits
+
+Know these rules and limits before a Loop runs on AWS. The design and the
+security limits that the pilot accepts are in
+[ADR 0006](docs/adr/0006-an-experiment-of-a-loop-is-a-commit-and-an-agent-version.md),
+point 13 and its Consequences.
+
+### For a Teammate
+
+- **State outside the Loop task is not isolated.** A Replay sees nothing that
+  a different Replay wrote inside the Loop task, with the limit of `/dev/shm`
+  and `/dev/mqueue` below. This isolation is for correctness, not security:
+  code that acts on purpose can get past it in two more ways, which the
+  Consequences of
+  [ADR 0006](docs/adr/0006-an-experiment-of-a-loop-is-a-commit-and-an-agent-version.md)
+  list. The database of the agent and the tool results on the Kitaru server
+  are outside the Loop task. A write to an imported session between two Runs
+  changes what the next Run reads.
+- **An agent writes only below its home directory and its temporary
+  directory.** In a Loop task, code of a Replay (the agent, each process that
+  it starts, and the evaluators) can write only below `HOME` and `TMPDIR`. A
+  write to a fixed path (for example `/tmp/cache.json`) gives a permission
+  error, and the Replay fails. A relative path of the agent fails too, because
+  the agent runs in its working directory (`/app` by default), which cannot be
+  written. The Control Experiment shows this at its first Run. No setting
+  opens a different place: correct the agent.
+- **`/dev/shm` and `/dev/mqueue` are shared in one Run.** Replays of the same
+  Run can see the files of each other in these two places. The Supervisor
+  empties them before each Run.
+- **Only the coding agent of the Loop owner drives a Loop.** An open Evalve
+  dashboard page refreshes a Loop and can cancel it. It starts no Run.
+- **A laptop worker can make a Run incomplete.** While a Loop runs, start a
+  worker only with `kitaru worker start --claim importer --claim analyzer`. A
+  worker with an `agent` claim, an `evaluator` claim or no `--claim` can take
+  the work of a Loop, and that Run is then `incomplete`.
+- **A `model` override needs the key of its provider.** It must name a model
+  of a provider whose key is attached to the agent version. Nothing checks
+  this.
+- **An evaluator declares its dependencies inline,** in a script metadata
+  block (`# /// script`, PEP 723). The Loop task installs nothing else for it.
+- **A judge gets its key only from a provider connection.** A judge that is
+  registered with no connection schema passes the preflight and runs with no
+  key. The preflight does not check that a connection holds a valid key, or
+  that a given connection is for the provider of the judge. It runs only when
+  a Loop starts: a connection that is deleted later gives a judge with no key.
+- **One judge key serves the team.** One default connection for a provider
+  gives its key to the Loops of each Teammate, unless a Loop names a
+  connection.
+- **A secret name has one value.** Two agents cannot have different values
+  for one secret name, because the name is for the full Kitaru server. See
+  [Build, push and register an agent image](#build-push-and-register-an-agent-image).
+- **The build on an ARM machine is slow.** It uses emulation, because each
+  agent image is for `linux/amd64`. See
+  [The build context and the Dockerfile](#the-build-context-and-the-dockerfile).
+
+### For the Operator
+
+- **A port other than 443 needs a flag.** With no saved ports, a Loop task has
+  egress only on TCP 443. An agent that needs a different port needs
+  `evalve up --loop-task-port <port>`. See
+  [Loop tasks and agent images](#loop-tasks-and-agent-images).
+- **A changed deployment setting waits for the next Loop task.** It reaches a
+  running Loop at its next replacement Loop task, not before. The ports of
+  `--loop-task-port` are the exception: they are rules of the security group,
+  so they apply at once, also to a Loop task that runs.
+- **The AWS profile of the Operator needs permissions that no Terraform
+  gives.** `evalve stop` and `evalve down` need `ecs:ListTasks`,
+  `ecs:StopTask` and `ecs:DescribeTasks`. `evalve up` and `evalve down` need
+  `ecr:DescribeRepositories`, and `evalve up` also needs
+  `ecr:CreateRepository`. See
+  [Loop tasks and agent images](#loop-tasks-and-agent-images).
+- **A restore checks no agent image.** If the Operator deleted an agent image
+  or the repository by hand, a new Loop gets the preflight text "Build the
+  agent image again.", and a Loop that was `running` in the snapshot ends as
+  `failed` after three failed starts. See
+  [Stop, start, and recover](#stop-start-and-recover).
+- **Upgrade the Kitaru server only when no Loop runs.** Then build each agent
+  image again, because an agent image holds the Kitaru worker at the version
+  of the server.
+
 ## Upgrade the backend or the dashboard
 
 Both are pinned in `src/evalve/cli.py`, so an upgrade is a pull request:
