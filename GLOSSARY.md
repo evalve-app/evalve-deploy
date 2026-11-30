@@ -78,6 +78,14 @@ _Avoid_: agent (alone), client
 **Agent image**:
 The container image that holds one agent at one commit, with what it needs to run its Runs on AWS: the Kitaru worker and the Supervisor.
 
+**Worker base image**:
+The Kitaru worker image of one Kitaru version, from which each Agent image starts.
+_Avoid_: base (alone), worker image, Kitaru base
+
+**Approved digest**:
+The digest of a Worker base image that Evalve accepts for one Kitaru version.
+_Avoid_: trusted digest, pinned digest, expected digest
+
 **Supervisor**:
 The Evalve program in a Loop task that gets the Assignments and runs one Kitaru worker for each Replay.
 _Avoid_: entrypoint, runner
