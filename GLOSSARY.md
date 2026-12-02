@@ -75,7 +75,7 @@ _Avoid_: validation, re-run
 
 **Base**:
 The Experiment on which a new Experiment makes its one change.
-_Avoid_: parent, baseline (the Control Experiment is the base only when no Experiment did better)
+_Avoid_: parent, baseline (the Control Experiment is the base only when no Experiment did better), base SHA (the commit at which the branch of a Loop starts is the start SHA)
 
 **Winner**:
 The Experiment that passed.
@@ -134,7 +134,7 @@ The container image that holds one agent at one commit, with what it needs to ru
 
 **Worker base image**:
 The Kitaru worker image of one Kitaru version, from which each Agent image starts.
-_Avoid_: base (alone), worker image, Kitaru base
+_Avoid_: worker image, Kitaru base
 
 **Approved digest**:
 The digest of a Worker base image that Evalve accepts for one Kitaru version.
