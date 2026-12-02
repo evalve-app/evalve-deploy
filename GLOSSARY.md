@@ -32,8 +32,62 @@ Experiment 0 of a Loop, which tests the agent with no change.
 _Avoid_: baseline, Round 0
 
 **Run**:
-One replay of each session in the cohort version, with a score from each selected evaluator.
+One replay of each session in the cohort version, with a verdict or an N/A from each selected evaluator.
 _Avoid_: attempt
+
+**Incomplete (a Run)**:
+The condition of a Run that cannot be scored, because an evaluation is missing after an error.
+_Avoid_: failed Run, red Run
+
+**Verdict**:
+The pass or fail that an evaluation gives.
+_Avoid_: score, result (for the pass or fail)
+
+**N/A**:
+An evaluation in which no result has a verdict.
+_Avoid_: empty verdict, skipped
+
+**Applies (an evaluator to a session)**:
+An evaluator applies to a session when it gave a verdict for that session in every Run of the Control Experiment. Only a verdict of an evaluator that applies counts.
+_Avoid_: removed session, excluded session
+
+**Consistent pass**:
+A session that passed in every Run of an Experiment.
+
+**Inconsistent**:
+A session that passed in some Runs of an Experiment and failed in the others.
+_Avoid_: flaky, mixed
+
+**Consistent fail**:
+A session that passed in no Run of an Experiment.
+
+**Mean pass^k**:
+The number by which a Loop judges an Experiment: the mean, over the sessions of the cohort, of the pass^k of each session.
+_Avoid_: pass rate, score (for this number)
+
+**Target**:
+The mean pass^k that an Experiment must reach to pass.
+_Avoid_: threshold, goal
+
+**Confirmation**:
+The second set of Runs that an Experiment gets after it reached the target.
+_Avoid_: validation, re-run
+
+**Base**:
+The Experiment on which a new Experiment makes its one change.
+_Avoid_: parent, baseline (the Control Experiment is the base only when no Experiment did better)
+
+**Winner**:
+The Experiment that passed.
+_Avoid_: best Experiment (for an Experiment that passed)
+
+**Best Experiment**:
+The Experiment with the highest mean pass^k, when it is higher than the Control Experiment's, in a Loop that a limit ended.
+_Avoid_: winner (for an Experiment that did not pass)
+
+**Preflight**:
+The free check that the Evalve backend makes before a Loop starts, with no Replay.
+_Avoid_: dry run, validation (for this check)
 
 **End state**:
 The condition of a Loop that stopped and cannot continue.
@@ -111,7 +165,7 @@ A Loop task that stopped, or gave no sign of life, before it was ready to run a 
 _Avoid_: launch failure, boot failure
 
 **Wait limit**:
-The longest time for which a Loop waits for a change before it stops.
+The longest time for which a Loop waits for a change, or for a choice of the Teammate, before it stops.
 _Avoid_: idle limit
 
 ### Secrets
