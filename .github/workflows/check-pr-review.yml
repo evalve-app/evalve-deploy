@@ -1,0 +1,26 @@
+name: Check PR review helpers
+
+on:
+  pull_request:
+    paths:
+      - .github/codex/**
+      - .github/workflows/*pr-review*.yml
+  push:
+    branches: [main]
+    paths:
+      - .github/codex/**
+      - .github/workflows/*pr-review*.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix .github/codex
+      - run: node --test .github/codex/review.test.mjs

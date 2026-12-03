@@ -1,0 +1,7 @@
+{
+  "name": "evalve-pr-review",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test review.test.mjs" },
+  "dependencies": { "@openai/codex-sdk": "0.172.0" }
+}

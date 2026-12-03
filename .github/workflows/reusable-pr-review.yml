@@ -1,0 +1,111 @@
+name: Reusable Codex PR review
+
+on:
+  workflow_call:
+    inputs:
+      review_ref:
+        description: Commit SHA containing this workflow and its trusted helpers
+        type: string
+        required: true
+      model:
+        description: Optional Codex model override; empty uses the CLI default
+        type: string
+        default: ''
+    secrets:
+      OPENAI_API_KEY:
+        required: true
+      SHORTCUT_API_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.repository_owner == 'evalve-app' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      review_json: ${{ steps.codex.outputs.review_json }}
+    steps:
+      - name: Check out trusted review helpers
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: evalve-app/evalve-deploy
+          ref: ${{ inputs.review_ref }}
+          persist-credentials: false
+          sparse-checkout: .github/codex
+          path: review-tools
+      - name: Install locked review SDK without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix review-tools/.github/codex
+      - name: Require the API key
+        run: test -n "$API_KEY" || { echo 'Configure the OPENAI_API_KEY Actions secret.'; exit 1; }
+        env:
+          API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Collect diff, standards, ADRs and Shortcut requirements
+        run: node review-tools/.github/codex/review.mjs prepare "$REVIEW_REPOSITORY" "$PR_NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHORTCUT_API_TOKEN: ${{ secrets.SHORTCUT_API_TOKEN }}
+          REVIEW_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+      # Never upload context.json: Shortcut descriptions may be private even though
+      # these repositories and their Actions artifacts are public.
+      - name: Preserve only public PR metadata for publishing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: codex-review-metadata
+          path: review-input/metadata.json
+          if-no-files-found: error
+          retention-days: 1
+
+      # Setup-only mode starts the protected API proxy and drops sudo. No prompt
+      # is passed: the SDK below captures the transcript instead of streaming it.
+      - name: Configure Codex credentials and remove sudo access
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          codex-version: 0.172.0
+          codex-home: ${{ runner.temp }}/evalve-codex-home
+          safety-strategy: drop-sudo
+      - name: Review supplied context privately with the SDK
+        id: codex
+        run: node review-tools/.github/codex/run-review.mjs
+        env:
+          REVIEW_CODEX_HOME: ${{ runner.temp }}/evalve-codex-home
+          REVIEW_MODEL: ${{ inputs.model }}
+
+  feedback:
+    needs: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Check out trusted publishing helper
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: evalve-app/evalve-deploy
+          ref: ${{ inputs.review_ref }}
+          persist-credentials: false
+          sparse-checkout: .github/codex
+          path: review-tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: codex-review-metadata
+          path: review-input
+      - name: Validate locations and publish current feedback
+        run: node review-tools/.github/codex/review.mjs publish "$REVIEW_REPOSITORY" "$PR_NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_JSON: ${{ needs.review.outputs.review_json }}
+          REVIEW_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
