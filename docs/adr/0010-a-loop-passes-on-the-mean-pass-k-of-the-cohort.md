@@ -1,10 +1,10 @@
 # A Loop passes on the mean pass^k of the cohort, and each Experiment builds on the best one
 
-**Draft.** Proposed 2026-12-02. Not accepted yet. Story: [sc-608](https://app.shortcut.com/team-4-1/story/608). Source: the grill session on the doc "Evalve Loop: Improvement Proposal" (https://claude.ai/artifact/82LZZtjK5wgjszzTSdES3x), table "Where we landed".
+Decided 2026-12-02. Story [sc-608](https://app.shortcut.com/team-4-1/story/608). Not implemented yet: the epic [07 Loop rules](https://app.shortcut.com/team-4-1/epic/604) builds it. Source: the grill session on the doc "Evalve Loop: Improvement Proposal" (https://claude.ai/artifact/82LZZtjK5wgjszzTSdES3x), table "Where we landed".
 
 Changed 2026-12-02 in a second grill session, on the open questions of the epic "07 Loop rules": points 4, 17, 19, 21, 22, 23, 24 and 25, the considered options and the consequences. Point 21 is decided after the check [sc-607](https://app.shortcut.com/team-4-1/story/607). Point 22 has no list from the provider after the check [sc-606](https://app.shortcut.com/team-4-1/story/606).
 
-When the team accepts this ADR, it replaces points 6, 9 and 10 of [ADR 0006](0006-an-experiment-of-a-loop-is-a-commit-and-an-agent-version.md) for stage 1 (an Experiment is an override). ADR 0006 gets a dated note at those points. Stage 2 of ADR 0006 does not change here (see the consequences). What stays of points 9 and 10 of ADR 0006 is in points 24 and 25 here.
+This ADR replaces points 6, 9 and 10 of [ADR 0006](0006-an-experiment-of-a-loop-is-a-commit-and-an-agent-version.md) for stage 1 (an Experiment is an override). ADR 0006 has a dated note at those points. Stage 2 of ADR 0006 does not change here (see the consequences). What stays of points 9 and 10 of ADR 0006 is in points 24 and 25 here.
 
 Today an Experiment passes when it has N green Runs in a row, and one red Run ends it. Each Experiment starts again from the agent with no change. The rule came from the `evalve-loop` script. The `kitaru-loop` skill had a fuller rule. The session named three limits of today's rule: one red Run ends an Experiment, an N/A from an evaluator makes a Run incomplete, and a Loop cannot put two fixes together. We decided that an Experiment passes on the mean pass^k over the sessions of the cohort, that the Control Experiment decides where each evaluator applies, and that each new Experiment builds on the best Experiment so far. We chose this because the old rule is a special case of pass^k (n = k = N, and a target of 1.0), so there is one rule to explain and to test.
 
