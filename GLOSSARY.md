@@ -66,7 +66,7 @@ The number by which a Loop judges an Experiment: the mean, over the sessions of 
 _Avoid_: pass rate, score (for this number)
 
 **Target**:
-The mean pass^k that an Experiment must reach to pass.
+The mean pass^k that an Experiment must reach to pass. It is fixed when the Loop starts, and it is 1.0 when the Teammate gives none.
 _Avoid_: threshold, goal
 
 **Confirmation**:
@@ -165,7 +165,7 @@ A Loop task that stopped, or gave no sign of life, before it was ready to run a 
 _Avoid_: launch failure, boot failure
 
 **Wait limit**:
-The longest time for which a Loop waits for a change, or for a choice of the Teammate, before it stops.
+The longest time for which a Loop waits for a change before it stops. It starts when the backend collects the last Run of an Experiment, also of the Control Experiment.
 _Avoid_: idle limit
 
 ### Secrets
