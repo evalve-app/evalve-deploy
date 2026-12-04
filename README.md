@@ -371,6 +371,14 @@ point 13 and its Consequences.
 - **`/dev/shm` and `/dev/mqueue` are shared in one Run.** Replays of the same
   Run can see the files of each other in these two places. The Supervisor
   empties them before each Run.
+- **A Loop passes on the mean pass^k of the cohort** (ADR 0010, from backend
+  0.6.0). The target is fixed when the Loop starts. With no target, it is
+  100% (`1.0`). Each Experiment gets `n` Runs. After the Control Experiment,
+  the Loop ends as `already_passing` when its mean reaches the target, or
+  asks the coding agent for the first change at once: it waits for no
+  person. An Experiment that reaches the target gets `n` new confirmation
+  Runs, and it passes only when the mean of those Runs alone also reaches
+  the target.
 - **Only the coding agent of the Loop owner drives a Loop.** An open Evalve
   dashboard page refreshes a Loop and can cancel it. It starts no Run.
 - **A laptop worker can make a Run incomplete.** While a Loop runs, start a
@@ -418,6 +426,10 @@ point 13 and its Consequences.
   agent image again.", and a Loop that was `running` in the snapshot ends as
   `failed` after three failed starts. See
   [Stop, start, and recover](#stop-start-and-recover).
+- **Backend 0.6.0 needs a new deployment.** It does not carry over a Loop
+  of the earlier rules. A deployment from before 0.6.0 is taken down and
+  created again. A plain `evalve up` on it is not sufficient. See
+  [The upgrade to backend 0.6.0](#the-upgrade-to-backend-060).
 - **Upgrade the Kitaru server only when no Loop runs.** Then build each agent
   image again, because an agent image holds the Kitaru worker at the version
   of the server.
@@ -431,6 +443,30 @@ Both are pinned in `src/evalve/cli.py`, so an upgrade is a pull request:
 3. After it merges, one Operator runs `git pull`, `uv tool install --force .`, and `evalve up`. Teammates need nothing, because the shared server is updated.
 
 `uv tool install` copies the code, so the pins update only when you reinstall. Every Operator reinstalls after each pull, because an older install that runs `up` puts the older version back.
+
+### The upgrade to backend 0.6.0
+
+Backend 0.6.0 has the Loop rules of ADR 0010. It does not convert a Loop of the earlier rules. A plain `evalve up` on a deployment from before 0.6.0 keeps the RDS database. Then the backend stops before it serves requests: its migration 6 refuses a stored Loop with the outcome `max_runs`, or with `completed` and `stopped_idle`. Kitaru continues to run, and `up` ends with an error that points to `journalctl -u evalve-backend`.
+
+On a deployment from before 0.6.0, do these steps. With no deployment, do step 4 only, with the size flags of [Pilot provisioning](#pilot-provisioning).
+
+1. Make sure that no Loop runs. Tell the Teammates. The new deployment has a new database, so these data are lost: the Loops, and the Kitaru data (agents, cohorts, sessions, evaluators, accounts and API keys). The agent images stay in ECR.
+2. Write down the settings of the deployment. Run `evalve up` with the old install, before `git pull`. It shows the EC2 type, the RDS class, the backup retention, the endpoint and the Loop task egress ports. It asks for the monthly estimate first: any value is fine. At "Apply Evalve", answer `N`. Nothing changes.
+3. Take the deployment down. `down` takes a snapshot, which stays in AWS. Do not restore it into the new deployment.
+
+   ```sh
+   evalve down
+   ```
+
+4. Install the new pins and create the deployment again. After `down`, `up` has no saved settings, so give each size again. Without `--backup-retention-days`, the retention is 7 days. Add `--loop-task-port <port>` for each saved port other than 443.
+
+   ```sh
+   git pull && uv tool install --force .
+   evalve up --server-type <type> --database-class <class> --backup-retention-days <days>
+   ```
+
+5. The new deployment has a new `sslip.io` URL and a new Elastic IP. To use the custom domain again, point its DNS records at the new Elastic IP, then run `evalve up --domain <hostname>` (see [Pilot provisioning](#pilot-provisioning)).
+6. Run `evalve credentials` for the new `default` password. Invite the Teammates again. Each Teammate makes a new API key, runs `evalve build` again for each agent, because Kitaru lost the agent versions (see [Build, push and register an agent image](#build-push-and-register-an-agent-image)), and imports the sessions of the cohorts again.
 
 ## Stop, start, and recover
 

@@ -1,6 +1,6 @@
 # A Loop passes on the mean pass^k of the cohort, and each Experiment builds on the best one
 
-Decided 2026-12-02. Story [sc-608](https://app.shortcut.com/team-4-1/story/608). Not implemented yet: the epic [07 Loop rules](https://app.shortcut.com/team-4-1/epic/604) builds it. Source: the grill session on the doc "Evalve Loop: Improvement Proposal" (https://claude.ai/artifact/82LZZtjK5wgjszzTSdES3x), table "Where we landed".
+Decided 2026-12-02. Story [sc-608](https://app.shortcut.com/team-4-1/story/608). The epic [07 Loop rules](https://app.shortcut.com/team-4-1/epic/604) built it. It is released in the backend and the Evalve MCP 0.6.0 and in the Evalve dashboard 0.2.0 ([sc-632](https://app.shortcut.com/team-4-1/story/632)). Source: the grill session on the doc "Evalve Loop: Improvement Proposal" (https://claude.ai/artifact/82LZZtjK5wgjszzTSdES3x), table "Where we landed".
 
 Changed 2026-12-02 in a second grill session, on the open questions of the epic "07 Loop rules": points 4, 17, 19, 21, 22, 23, 24 and 25, the considered options and the consequences. Point 21 is decided after the check [sc-607](https://app.shortcut.com/team-4-1/story/607). Point 22 has no list from the provider after the check [sc-606](https://app.shortcut.com/team-4-1/story/606).
 
