@@ -371,6 +371,14 @@ point 13 and its Consequences.
 - **`/dev/shm` and `/dev/mqueue` are shared in one Run.** Replays of the same
   Run can see the files of each other in these two places. The Supervisor
   empties them before each Run.
+- **A Loop passes on the mean pass^k of the cohort** (ADR 0010, from backend
+  0.6.0). The target is fixed when the Loop starts. With no target, it is
+  100% (`1.0`). Each Experiment gets `n` Runs. After the Control Experiment,
+  the Loop ends as `already_passing` when its mean reaches the target, or
+  asks the coding agent for the first change at once: it waits for no
+  person. An Experiment that reaches the target gets `n` new confirmation
+  Runs, and it passes only when the mean of those Runs alone also reaches
+  the target.
 - **Only the coding agent of the Loop owner drives a Loop.** An open Evalve
   dashboard page refreshes a Loop and can cancel it. It starts no Run.
 - **A laptop worker can make a Run incomplete.** While a Loop runs, start a
@@ -418,6 +426,11 @@ point 13 and its Consequences.
   agent image again.", and a Loop that was `running` in the snapshot ends as
   `failed` after three failed starts. See
   [Stop, start, and recover](#stop-start-and-recover).
+- **No snapshot from before backend 0.6.0.** Backend 0.6.0 does not carry
+  over a Loop of the earlier rules. After the upgrade to it, build the
+  deployment new with a plain `evalve up`. Do not run `evalve up --restore`
+  with a snapshot from before 0.6.0: its Loops have the old outcomes and the
+  old settings.
 - **Upgrade the Kitaru server only when no Loop runs.** Then build each agent
   image again, because an agent image holds the Kitaru worker at the version
   of the server.
