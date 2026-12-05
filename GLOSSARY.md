@@ -85,6 +85,10 @@ _Avoid_: best Experiment (for an Experiment that passed)
 The Experiment with the highest mean pass^k, when it is higher than the Control Experiment's, in a Loop that a limit ended.
 _Avoid_: winner (for an Experiment that did not pass)
 
+**Draft PR**:
+The draft pull request in the agent repo that holds the system prompt of the Winner. A Loop gets one only when the Teammate asked for it before the start and the Loop passed.
+_Avoid_: Loop PR, prompt PR
+
 **Preflight**:
 The free check that the Evalve backend makes before a Loop starts, with no Replay.
 _Avoid_: dry run, validation (for this check)
