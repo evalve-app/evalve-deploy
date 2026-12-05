@@ -2,7 +2,7 @@
 
 Status: accepted. Decided 2026-12-04.
 
-For the draft PR of a passed Loop, this ADR replaces points 1, 3, 5, 7 and 11 of [ADR 0006](0006-an-experiment-of-a-loop-is-a-commit-and-an-agent-version.md). ADR 0006 has a dated note at those points.
+For the draft PR of a passed Loop, this ADR replaces points 1, 3, 5, 7 and 11 of [ADR 0006](0006-an-experiment-of-a-loop-is-a-commit-and-an-agent-version.md). ADR 0006 has a dated note at those points, at point 12 and at two consequences. [ADR 0005](0005-the-instance-role-reads-three-named-secrets.md) has a dated note at point 10, and [ADR 0010](0010-a-loop-passes-on-the-mean-pass-k-of-the-cohort.md) at one consequence.
 
 A Loop that ends `passed` leaves the winning system prompt only in Evalve. The Teammate must copy it into the agent repo by hand. ADR 0006 described a way to a draft PR in which the backend writes to GitHub through a GitHub App, each Experiment is a commit, and an allow-list names the prompt files. We decided that a Teammate can ask for a draft PR when the Loop starts, and that the coding agent of the Loop owner makes it with `git` and `gh` when the Loop ends `passed`. We chose this because the coding agent is already in the checkout of the agent repo and has the Teammate's rights, so Evalve needs no GitHub App, no GitHub credential and no GitHub code.
 
@@ -85,4 +85,5 @@ These are out of scope of this decision:
 * The `evalve_agent_build` call lasts as long as the image build. A coding agent with a short tool time limit stops waiting before the build ends.
 * The build runs in the directory where the Evalve MCP was started. That directory must be the agent repo.
 * A draft PR in a private repo needs a GitHub plan that permits draft PRs.
+* This ADR does not reopen the security decision of ADR 0006 or ADR 0005. The security consequence of ADR 0006 is about code that a Loop task runs. An Experiment stays an override on one pinned agent version, and the prompt change in code is only in a draft PR, which no Loop runs and which a person reviews.
 * Automated tests cover the backend, the Evalve MCP and the Evalve dashboard. No automated test runs `git` or `gh`, and none opens a PR. The release has one check by hand: one real draft PR on a test repo.

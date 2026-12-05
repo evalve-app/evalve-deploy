@@ -1,6 +1,6 @@
 # The instance role reads three named secrets
 
-Decided 2026-11-25. Story [sc-233](https://app.shortcut.com/team-4-1/story/233). This ADR replaces the "only two secrets" policy that ADR 0001 names.
+Decided 2026-11-25. Story [sc-233](https://app.shortcut.com/team-4-1/story/233). This ADR replaces the "only two secrets" policy that ADR 0001 names. Point 10 got a note on 2026-12-04 with story [sc-676](https://app.shortcut.com/team-4-1/story/676).
 
 Until now, IAM and one Terraform assertion let the instance role read two secrets only: the Application secret and the Database secret. The Evalve backend (ADR 0004) uses the master user of the database from the Database secret, so it can read and write the tables of Kitaru. We decided to give the backend its own PostgreSQL role, and to keep the password of that role in a third secret, `evalve/backend`. We chose this because it closes the open point of ADR 0004 with one secret and one setup step, and because the same secret is the place for later backend keys that must not go back to an old value on a restore.
 
@@ -34,7 +34,7 @@ The terms Application secret, Database secret, Backend secret and Instance role 
    * The execution role reads no secret, and no task role exists.
    * `sts:AssumeRole` permits only the push-only role.
 9. **A secret in a `RunTask` override.** No secret goes into a `RunTask` override, because `DescribeTasks` returns the overrides. There is one exception: the channel secret of the Loop task (ADR 0006 point 13). It is good only for the Assignments of one Loop task, and it ends with the task.
-10. **Later keys.** The Git flow ([sc-255](https://app.shortcut.com/team-4-1/story/255)) is not a part of the current epics. When it arrives, the App ID and the private key of the GitHub App go into the Backend secret. That story sets the key names.
+10. **Later keys.** The Git flow ([sc-255](https://app.shortcut.com/team-4-1/story/255)) is not a part of the current epics. When it arrives, the App ID and the private key of the GitHub App go into the Backend secret. That story sets the key names. _Note of 2026-12-04: the draft PR of a passed Loop needs no GitHub App ([ADR 0011](0011-a-passed-loop-gets-one-draft-pr-from-the-loop-owners-coding-agent.md) point 7), so no key of a GitHub App goes into the Backend secret for it._
 
 ## Decided in ADR 0006
 
