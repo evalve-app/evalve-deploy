@@ -22,9 +22,9 @@ DEFAULT_BACKEND_IMAGE = (
 )
 # Bump both to a new evalve-ui release. Its Release workflow summary prints them.
 DEFAULT_DASHBOARD_URL = (
-    "https://github.com/evalve-app/evalve-ui/releases/download/v0.2.0/dashboard.tgz"
+    "https://github.com/evalve-app/evalve-ui/releases/download/v0.3.0/dashboard.tgz"
 )
-DEFAULT_DASHBOARD_SHA256 = "4939386bfbd7f6b6bd567aa2e9cd44cc301b04637a2b252331c002589a25ce7d"
+DEFAULT_DASHBOARD_SHA256 = "f32c903b9077cadf4141c77baea4661dabe9bf2a9c2a650b7c77b66275839345"
 
 
 def monthly_estimate(value: str) -> Decimal:
