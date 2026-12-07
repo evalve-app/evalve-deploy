@@ -152,6 +152,18 @@ _Avoid_: entrypoint, runner
 The task on AWS that runs the Runs of one Loop. A Loop task serves one Loop only.
 _Avoid_: worker task, Fargate worker, the Fargate task of a Loop
 
+**Task size**:
+The CPU, the memory and the Replay cap of the Loop tasks of one Loop. It is chosen once, when the Loop starts, and every Loop task of that Loop uses it.
+_Avoid_: profile, sizing profile, tier
+
+**Default task size**:
+The Task size that a Loop gets when no validated Task size applies to its cohort version.
+_Avoid_: deployment profile
+
+**Replay cap**:
+The most Replays that one Loop task runs at the same time. The other Replays of the Run wait until a Replay ends.
+_Avoid_: worker slots, Replay workers, Replay concurrency, worker limit
+
 **Replay**:
 One execution of the agent on one session of the cohort version, as a part of a Run. Kitaru uses the same term.
 _Avoid_: case
