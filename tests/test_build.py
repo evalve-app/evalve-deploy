@@ -526,17 +526,21 @@ class BuildTest(unittest.TestCase):
         lines = self.programs.final_dockerfile.splitlines()
         compile_step = (
             'RUN ["/bin/sh", "-c", '
-            '"/app/.venv/bin/python -m compileall -q -j 0 \\"$@\\" || true", '
-            '"compileall", "/app"]'
+            '"/app/.venv/bin/python -m compileall -q -j 0 '
+            '--invalidation-mode timestamp \\"$@\\" || true", '
+            '"compileall", "/app", "/app/.venv"]'
         )
         self.assertIn(compile_step, lines)
         self.assertLess(lines.index("USER root"), lines.index(compile_step))
         self.assertLess(lines.index(compile_step), lines.index("USER 1000"))
 
-    def test_the_final_image_compiles_a_working_directory_outside_app(self):
+    def test_the_final_image_also_compiles_the_working_directory(self):
+        # A symlinked directory under /app is not compiled through /app, so
+        # the working directory is named even when it is inside /app.
         for working_dir, paths in (
-            ("/app/src", '"/app"'),
-            ("/opt/my agent", '"/app", "/opt/my agent"'),
+            ("/app", '"/app", "/app/.venv"'),
+            ("/app/src", '"/app", "/app/.venv", "/app/src"'),
+            ("/opt/my agent", '"/app", "/app/.venv", "/opt/my agent"'),
         ):
             with self.subTest(working_dir=working_dir):
                 self.execute("--working-dir", working_dir)

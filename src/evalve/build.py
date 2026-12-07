@@ -641,13 +641,6 @@ class Engine:
         return failures
 
 
-def source_paths(working_dir: str) -> list[str]:
-    paths = ["/app"]
-    if working_dir != "/app" and not working_dir.startswith("/app/"):
-        paths.append(working_dir)
-    return paths
-
-
 def check_team_image(
     engine: Engine, image: str, base_layers: list[str], version: str, working_dir: str
 ) -> None:
@@ -671,7 +664,9 @@ def check_team_image(
         image, "/app/.venv/bin/kitaru", "worker", "start", "--help"
     ).returncode:
         raise EvalveError(worker_message)
-    paths = source_paths(working_dir)
+    paths = ["/app"]
+    if working_dir != "/app" and not working_dir.startswith("/app/"):
+        paths.append(working_dir)
     source_message = "Give /app and the working directory, their contents and their parent directories to root, without write access for uid 1000. The working directory must exist."
     tools_message = "The Dockerfile must keep executable /usr/bin/timeout and /usr/local/bin/python3."
     # Resolving symlinks also checks real parent directories, not just spelling.
@@ -853,16 +848,19 @@ def check_final_image(engine: Engine, image: str) -> None:
 
 
 def final_dockerfile(image: str, commit: str, working_dir: str) -> str:
-    # The worker cannot write bytecode into the read-only /app, so without this
-    # step Python compiles every module in memory at each start. A file that
-    # does not compile keeps that runtime behaviour and does not stop the build.
+    # The worker user cannot write bytecode into the read-only /app, so without
+    # this step Python compiles every module in memory at each start. A file
+    # that does not compile keeps that runtime behaviour and does not stop the
+    # build. compileall does not enter a symlinked directory, so /app/.venv and
+    # the working directory are named even though they are usually in /app.
     compile_step = json.dumps(
         [
             "/bin/sh",
             "-c",
-            '/app/.venv/bin/python -m compileall -q -j 0 "$@" || true',
+            "/app/.venv/bin/python -m compileall -q -j 0"
+            ' --invalidation-mode timestamp "$@" || true',
             "compileall",
-            *source_paths(working_dir),
+            *dict.fromkeys(["/app", "/app/.venv", working_dir]),
         ]
     )
     return f"""FROM {image}
