@@ -521,6 +521,29 @@ class BuildTest(unittest.TestCase):
         self.assertIn("/opt/agent", parents[0])
         self.assertIn("path.resolve().parents", parents[0][-3])
 
+    def test_the_final_image_compiles_bytecode_as_root_before_the_worker_user(self):
+        self.execute()
+        lines = self.programs.final_dockerfile.splitlines()
+        compile_step = (
+            'RUN ["/bin/sh", "-c", '
+            '"/app/.venv/bin/python -m compileall -q -j 0 \\"$@\\" || true", '
+            '"compileall", "/app"]'
+        )
+        self.assertIn(compile_step, lines)
+        self.assertLess(lines.index("USER root"), lines.index(compile_step))
+        self.assertLess(lines.index(compile_step), lines.index("USER 1000"))
+
+    def test_the_final_image_compiles_a_working_directory_outside_app(self):
+        for working_dir, paths in (
+            ("/app/src", '"/app"'),
+            ("/opt/my agent", '"/app", "/opt/my agent"'),
+        ):
+            with self.subTest(working_dir=working_dir):
+                self.execute("--working-dir", working_dir)
+                self.assertIn(
+                    f'"compileall", {paths}]\n', self.programs.final_dockerfile
+                )
+
     def test_final_find_tolerates_only_expected_permission_failures(self):
         cases = [
             (0, "", "", None),

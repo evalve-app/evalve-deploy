@@ -195,11 +195,20 @@ RUN groupadd --gid 1000 kitaru && useradd --uid 1000 --gid 1000 kitaru \\
                 bad = engine.build_image(directory, "Dockerfile.bad", "bad")
                 with self.assertRaisesRegex(EvalveError, "Remove .env"):
                     build.check_team_image(engine, bad, layers, "0.0.0", "/app")
+                # A module with a syntax error must not stop the final build.
+                (directory / "Dockerfile.sources").write_text(
+                    f"FROM {team}\n"
+                    "RUN printf 'VALUE = 1\\n' > /app/agent_module.py "
+                    "&& printf 'def broken(:\\n' > /app/broken_module.py "
+                    "&& chmod 0444 /app/agent_module.py /app/broken_module.py\n"
+                )
+                sources = engine.build_image(directory, "Dockerfile.sources", "sources")
+                build.check_team_image(engine, sources, layers, "0.0.0", "/app")
                 final_context = directory / "final"
                 final_context.mkdir()
                 build.copy_supervisor(final_context / "supervisor")
                 (final_context / "Dockerfile").write_text(
-                    build.final_dockerfile(team, "a" * 40)
+                    build.final_dockerfile(sources, "a" * 40, "/app")
                 )
                 final = engine.build_image(final_context, "Dockerfile", "final")
                 build.check_final_image(engine, final)
@@ -235,6 +244,9 @@ for directory in ('/tmp', '/var/tmp', '/run/lock', '/home/kitaru'):
         raise SystemExit('could write ' + directory)
 assert not os.access('/tmp/world-writable.lock', os.W_OK)
 assert Path('/opt/evalve/supervisor.py').is_file()
+from importlib.util import cache_from_source
+assert Path(cache_from_source('/app/agent_module.py')).is_file()
+assert not Path(cache_from_source('/app/broken_module.py')).exists()
 """
                 build.require_success(
                     engine.check(final, "/usr/local/bin/python3", "-c", code),

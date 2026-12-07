@@ -237,6 +237,13 @@ refusal: correct their ownership and modes in the team's Dockerfile. The
 engine creates `/dev/shm` and `/dev/mqueue` at runtime; the Supervisor clears
 them between Runs. The final layer does not fix writable source files.
 
+The final layer also compiles Python bytecode, as root, with
+`/app/.venv/bin/python -m compileall` over `/app` and a working directory
+outside `/app`. The worker user cannot write bytecode into the read-only
+source, so without this step Python compiles each module again at every start.
+A file that does not compile does not stop the build: Python compiles it at
+runtime, as before.
+
 Each check runs as uid 1000 with networking disabled and a 60-second timeout.
 Unexpected failures refuse the image. The image build itself remains
 cancellable and has no fixed timeout. The base-image pull and both image builds

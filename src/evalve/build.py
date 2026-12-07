@@ -641,6 +641,13 @@ class Engine:
         return failures
 
 
+def source_paths(working_dir: str) -> list[str]:
+    paths = ["/app"]
+    if working_dir != "/app" and not working_dir.startswith("/app/"):
+        paths.append(working_dir)
+    return paths
+
+
 def check_team_image(
     engine: Engine, image: str, base_layers: list[str], version: str, working_dir: str
 ) -> None:
@@ -664,9 +671,7 @@ def check_team_image(
         image, "/app/.venv/bin/kitaru", "worker", "start", "--help"
     ).returncode:
         raise EvalveError(worker_message)
-    paths = ["/app"]
-    if working_dir != "/app" and not working_dir.startswith("/app/"):
-        paths.append(working_dir)
+    paths = source_paths(working_dir)
     source_message = "Give /app and the working directory, their contents and their parent directories to root, without write access for uid 1000. The working directory must exist."
     tools_message = "The Dockerfile must keep executable /usr/bin/timeout and /usr/local/bin/python3."
     # Resolving symlinks also checks real parent directories, not just spelling.
@@ -847,7 +852,19 @@ def check_final_image(engine: Engine, image: str) -> None:
         )
 
 
-def final_dockerfile(image: str, commit: str) -> str:
+def final_dockerfile(image: str, commit: str, working_dir: str) -> str:
+    # The worker cannot write bytecode into the read-only /app, so without this
+    # step Python compiles every module in memory at each start. A file that
+    # does not compile keeps that runtime behaviour and does not stop the build.
+    compile_step = json.dumps(
+        [
+            "/bin/sh",
+            "-c",
+            '/app/.venv/bin/python -m compileall -q -j 0 "$@" || true',
+            "compileall",
+            *source_paths(working_dir),
+        ]
+    )
     return f"""FROM {image}
 USER root
 COPY --chown=root:root --chmod=0555 supervisor/ /opt/evalve/
@@ -855,6 +872,7 @@ RUN for place in /tmp /var/tmp /run/lock /home/kitaru; do \\
       if [ -e "$place" ]; then chown -R root:root "$place" && chmod -R go-w "$place" || exit 1; fi; \\
     done \\
     && mkdir -p /tmp/evalve && chown 1000:1000 /tmp/evalve && chmod 0700 /tmp/evalve
+RUN {compile_step}
 ENV PYTHONDONTWRITEBYTECODE=1
 LABEL app.evalve.commit="{commit}" app.evalve.supervisor-contract-version="{CONTRACT_VERSION}"
 USER 1000
@@ -935,7 +953,9 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
         final_context = directory / "final"
         final_context.mkdir()
         copy_supervisor(final_context / "supervisor")
-        (final_context / "Dockerfile").write_text(final_dockerfile(image, commit))
+        (final_context / "Dockerfile").write_text(
+            final_dockerfile(image, commit, args.working_dir)
+        )
         image = engine.build_image(final_context, "Dockerfile", "final")
         check_final_image(engine, image)
         invocation_id = engine.prefix.removeprefix("evalve-build-")
