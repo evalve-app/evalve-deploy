@@ -847,7 +847,61 @@ def check_final_image(engine: Engine, image: str) -> None:
         )
 
 
-def final_dockerfile(image: str, commit: str) -> str:
+# The worker user cannot write bytecode into the read-only /app, so without
+# this script Python compiles every module in memory at each start.
+# - The working directory is the current directory, so it leaves sys.path
+#   before the import: a project module named compileall would replace it.
+# - compileall does not enter a symlinked directory, so each linked directory
+#   (and each named directory) is a root of its own, once for each real path.
+# - A file that does not compile keeps the runtime behaviour and does not stop
+#   the build.
+# - Bytecode takes the group of its source, so that the worker user can read
+#   it whenever the worker user can read the source.
+# - The timestamp mode holds even if the image sets SOURCE_DATE_EPOCH, which
+#   would otherwise make each import hash its source.
+COMPILE_BYTECODE = """import sys
+sys.path[:] = [path for path in sys.path if path not in ("", ".")]
+import compileall, importlib.util, os, py_compile
+
+roots, seen = [], set()
+for start in sys.argv[1:]:
+    for path, directories, _ in os.walk(start, followlinks=True):
+        real = os.path.realpath(path)
+        if real in seen:
+            directories[:] = []
+            continue
+        seen.add(real)
+        if path == start or os.path.islink(path):
+            roots.append(path)
+for root in roots:
+    compileall.compile_dir(
+        root,
+        quiet=1,
+        workers=0,
+        invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP,
+    )
+for root in roots:
+    for path, _, files in os.walk(root):
+        for name in files:
+            if name.endswith(".py"):
+                source = os.path.join(path, name)
+                cache = importlib.util.cache_from_source(source)
+                try:
+                    os.chown(cache, -1, os.stat(source).st_gid)
+                except OSError:
+                    pass
+"""
+
+
+def final_dockerfile(image: str, commit: str, working_dir: str) -> str:
+    compile_step = json.dumps(
+        [
+            "/app/.venv/bin/python",
+            "-c",
+            COMPILE_BYTECODE,
+            *dict.fromkeys(["/app", "/app/.venv", working_dir]),
+        ]
+    )
     return f"""FROM {image}
 USER root
 COPY --chown=root:root --chmod=0555 supervisor/ /opt/evalve/
@@ -855,6 +909,7 @@ RUN for place in /tmp /var/tmp /run/lock /home/kitaru; do \\
       if [ -e "$place" ]; then chown -R root:root "$place" && chmod -R go-w "$place" || exit 1; fi; \\
     done \\
     && mkdir -p /tmp/evalve && chown 1000:1000 /tmp/evalve && chmod 0700 /tmp/evalve
+RUN {compile_step}
 ENV PYTHONDONTWRITEBYTECODE=1
 LABEL app.evalve.commit="{commit}" app.evalve.supervisor-contract-version="{CONTRACT_VERSION}"
 USER 1000
@@ -935,7 +990,9 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
         final_context = directory / "final"
         final_context.mkdir()
         copy_supervisor(final_context / "supervisor")
-        (final_context / "Dockerfile").write_text(final_dockerfile(image, commit))
+        (final_context / "Dockerfile").write_text(
+            final_dockerfile(image, commit, args.working_dir)
+        )
         image = engine.build_image(final_context, "Dockerfile", "final")
         check_final_image(engine, image)
         invocation_id = engine.prefix.removeprefix("evalve-build-")

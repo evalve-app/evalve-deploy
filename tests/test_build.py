@@ -521,6 +521,32 @@ class BuildTest(unittest.TestCase):
         self.assertIn("/opt/agent", parents[0])
         self.assertIn("path.resolve().parents", parents[0][-3])
 
+    def compile_step(self):
+        lines = self.programs.final_dockerfile.splitlines()
+        steps = [line for line in lines if line.startswith('RUN ["/app/.venv/bin/python"')]
+        self.assertEqual(len(steps), 1)
+        return lines, steps[0], json.loads(steps[0].removeprefix("RUN "))
+
+    def test_the_final_image_compiles_bytecode_as_root_before_the_worker_user(self):
+        self.execute()
+        lines, step, argv = self.compile_step()
+        self.assertEqual(argv[:3], ["/app/.venv/bin/python", "-c", build.COMPILE_BYTECODE])
+        self.assertEqual(argv[3:], ["/app", "/app/.venv"])
+        self.assertLess(lines.index("USER root"), lines.index(step))
+        self.assertLess(lines.index(step), lines.index("USER 1000"))
+
+    def test_the_final_image_also_compiles_the_working_directory(self):
+        # A symlinked directory under /app is not compiled through /app, so
+        # the working directory is named even when it is inside /app.
+        for working_dir, paths in (
+            ("/app", ["/app", "/app/.venv"]),
+            ("/app/src", ["/app", "/app/.venv", "/app/src"]),
+            ("/opt/my agent", ["/app", "/app/.venv", "/opt/my agent"]),
+        ):
+            with self.subTest(working_dir=working_dir):
+                self.execute("--working-dir", working_dir)
+                self.assertEqual(self.compile_step()[2][3:], paths)
+
     def test_final_find_tolerates_only_expected_permission_failures(self):
         cases = [
             (0, "", "", None),
