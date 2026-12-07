@@ -18,7 +18,7 @@ from evalve.readiness import wait_for_backend, wait_for_dashboard, wait_for_kita
 # Bump this to the digest of each evalve-backend release. Deployments that
 DEFAULT_BACKEND_IMAGE = (
     "ghcr.io/evalve-app/evalve-backend@sha256:"
-    "4f98ecd4ea4e7f6ac42bac64978e87fb5abb1b3109a0ce9ba8b367dfe3d28381"  # v0.7.0
+    "2e9b505e352366c87b31aa329ce349d1ab6b60110f928380aa46a0eb9896c828"  # v0.8.0
 )
 # Bump both to a new evalve-ui release. Its Release workflow summary prints them.
 DEFAULT_DASHBOARD_URL = (
