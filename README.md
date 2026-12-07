@@ -238,11 +238,13 @@ engine creates `/dev/shm` and `/dev/mqueue` at runtime; the Supervisor clears
 them between Runs. The final layer does not fix writable source files.
 
 The final layer also compiles Python bytecode, as root, with
-`/app/.venv/bin/python -m compileall` over `/app`, `/app/.venv` and the
-working directory. The worker user cannot write bytecode into the read-only
-source, so without this step Python compiles each module again at every start.
-A compile failure does not stop the build: Python compiles a file without
-bytecode at runtime, as before.
+`/app/.venv/bin/python` and `compileall` over `/app`, `/app/.venv`, the
+working directory and the symlinked directories in them. The worker user
+cannot write bytecode into the read-only source, so without this step Python
+compiles each module again at every start. Each bytecode file takes the group
+of its source, so the worker user can read it when it can read the source. A
+file that does not compile does not stop the build: Python compiles it at
+runtime, as before.
 
 Each check runs as uid 1000 with networking disabled and a 60-second timeout.
 Unexpected failures refuse the image. The image build itself remains
