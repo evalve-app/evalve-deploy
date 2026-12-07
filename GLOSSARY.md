@@ -65,9 +65,25 @@ A session that passed in no Run of an Experiment.
 The number by which a Loop judges an Experiment: the mean, over the sessions of the cohort, of the pass^k of each session.
 _Avoid_: pass rate, score (for this number)
 
+**Rigor**:
+How much evidence a Loop needs before it accepts an Experiment: Low, Medium or High. It sets the number of Runs of each Experiment and the k of pass^k.
+_Avoid_: level, success criteria, confidence, tier
+
 **Target**:
-The mean pass^k that an Experiment must reach to pass. It is fixed when the Loop starts, and it is 1.0 when the Teammate gives none.
+The mean pass^k that an Experiment must reach to pass. It is fixed when the Loop starts, as a value or as an Improvement over Control. With an Improvement over Control, it is known when the Control Experiment is collected. When the Teammate gives neither, the Improvement over Control is 50%.
 _Avoid_: threshold, goal
+
+**Improvement over Control**:
+The share of the Control Experiment's shortfall from a mean pass^k of 1.0 that the Target asks an Experiment to remove.
+_Avoid_: delta, uplift, margin, gap
+
+**Judge**:
+An evaluator that asks an LLM for its verdict.
+_Avoid_: LLM evaluator, grader
+
+**Judge cost estimate**:
+The cost that a Loop counts for the evaluations of its Judges. Kitaru records no cost for them, so it is an estimate from the size of each session.
+_Avoid_: evaluation cost, eval spend
 
 **Confirmation**:
 The second set of Runs that an Experiment gets after it reached the target.
