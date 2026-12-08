@@ -176,7 +176,7 @@ def add_parser(commands) -> None:
         "--discover-openai-models",
         metavar="SECRET",
         help="Discover models for first-party OpenAI Chat Completions with text and function calling. "
-        "Name an attached --secret that supplies OPENAI_API_KEY.",
+        "Requires registration and an attached --secret that supplies OPENAI_API_KEY.",
     )
     for name, metavar, description in (
         ("tool", "TOOL", "Capability of the agent version; repeatable."),
@@ -194,6 +194,10 @@ def add_parser(commands) -> None:
 
 
 def validate_inputs(args) -> None:
+    if args.no_push and args.discover_openai_models is not None:
+        raise EvalveError(
+            "--discover-openai-models requires registration. Remove --no-push to discover models."
+        )
     if not args.agent.strip():
         raise EvalveError("--agent must name a Kitaru agent.")
     tokens = shlex.split(args.agent_command)
@@ -1068,6 +1072,16 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
             if failures
             else ""
         )
+        if (
+            failures
+            and args.discover_openai_models is not None
+            and publication is not None
+            and publication.version is not None
+        ):
+            version_id, _ = publication.version
+            message += (
+                f" Run `evalve models refresh --agent-version {version_id}` to discover models."
+            )
         # After the push, each stop gets the same text, then its reason.
         unregistered = publish.unregistered(publication)
         made = publish.made_secrets(publication) if unregistered else ""

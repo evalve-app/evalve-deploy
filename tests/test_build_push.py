@@ -409,6 +409,14 @@ class PushTest(unittest.TestCase):
         self.assertNotIn(SECRET_VALUE, message)
         self.assert_no_build()
 
+    def test_model_discovery_requires_registration(self):
+        self.refused(
+            "--discover-openai-models requires registration",
+            "--no-push", "--secret", "EXISTING", "--discover-openai-models", "EXISTING",
+        )  # fmt: skip
+        self.assert_no_build()
+        self.assertEqual(self.services.requests, [])
+
     def setup_refresh_version(self, *, declared=True):
         env = {}
         if declared:
@@ -760,6 +768,18 @@ class PushTest(unittest.TestCase):
         message = self.refused("Could not clean up")
         self.assertIn(f"docker logout {REGISTRY}", message)
         self.assertEqual(len(self.registered()), 4)
+
+    @patch.object(model_catalog, "discover")
+    def test_cleanup_failure_after_registration_shows_how_to_refresh(self, discover):
+        self.programs.override = lambda argv, _: (
+            subprocess.CompletedProcess(argv, 1, "", "") if argv[1] == "logout" else None
+        )
+        message = self.refused(
+            "Could not clean up", "--secret", "EXISTING", "--discover-openai-models", "EXISTING"
+        )
+        self.assertIn(f"Agent version: {VERSION_ID}", self.output)
+        self.assertIn(f"evalve models refresh --agent-version {VERSION_ID}", message)
+        discover.assert_not_called()
 
     def test_a_503_of_the_push_credential_route_gets_two_more_attempts(self):
         unavailable = (
