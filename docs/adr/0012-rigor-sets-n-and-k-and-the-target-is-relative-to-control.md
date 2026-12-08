@@ -1,6 +1,6 @@
 # Rigor sets n and k, and the Target is relative to the Control Experiment
 
-Status: accepted. Decided 2026-12-07 in a grilling session. Story [sc-696](https://app.shortcut.com/team-4-1/story/696). The epic [08 Draft PR, Loop Optimization, UI](https://app.shortcut.com/team-4-1/epic/675), section "Success criteria", builds it.
+Status: accepted. Decided 2026-12-07 in a grilling session. The table of point 1 changed on 2026-12-07 to the table that story [sc-697](https://app.shortcut.com/team-4-1/story/697) built. Story [sc-696](https://app.shortcut.com/team-4-1/story/696). The epic [08 Draft PR, Loop Optimization, UI](https://app.shortcut.com/team-4-1/epic/675), section "Success criteria", builds it.
 
 This ADR changes points 2, 4 and 7 of [ADR 0010](0010-a-loop-passes-on-the-mean-pass-k-of-the-cohort.md), and its consequence "A Loop with no target uses 1.0". ADR 0010 has a dated note at those places.
 
@@ -12,13 +12,15 @@ The terms Loop, Experiment, Control Experiment, Run, Mean pass^k, Target, Rigor,
 
 ### Rigor
 
-1. **The values of Rigor.** n_auto is the default n by the size of the cohort from ADR 0010 point 2: 10 for fewer than 10 sessions, 5 for 10 to 50 sessions, 3 for more than 50.
+1. **The values of Rigor.** Each value of Rigor gives a fixed n and k for the size of the cohort. The table replaces the default n by cohort size and the default k of 3 from ADR 0010 point 2.
 
-   | Rigor | n | k |
-   |---|---|---|
-   | Low | ceil(n_auto / 2) | 1 |
-   | Medium (default) | n_auto | 3 |
-   | High | 2 × n_auto | 5 |
+   | Rigor (n, k) | 1 to 9 sessions | 10 to 50 sessions | 51 or more sessions |
+   |---|---|---|---|
+   | Low | (3, 1) | (2, 1) | (2, 1) |
+   | Medium (default) | (5, 2) | (4, 2) | (3, 2) |
+   | High | (10, 3) | (6, 3) | (5, 3) |
+
+   For Medium, n is at or below the default n of ADR 0010, so that each Experiment needs fewer Replays. With no Rigor, n and k, a Loop gets Medium, so the default k is 2.
 
 2. **An explicit n or k.** An explicit n or k in the start call overrides the value that the Rigor gives. The check k ≤ n still applies to the values that result.
 3. **What is stored.** `rigor` is stored in the settings of each new Loop, with the n and the k that it gives. n and k are fixed for the Loop, as in ADR 0010 point 2.
@@ -46,6 +48,7 @@ The terms Loop, Experiment, Control Experiment, Run, Mean pass^k, Target, Rigor,
 
 ## Considered options
 
+* **A Rigor table from the defaults of ADR 0010** (n_auto = 10, 5 or 3 by cohort size; Low ceil(n_auto / 2) and k = 1, Medium n_auto and k = 3, High 2 × n_auto and k = 5). Rejected after the grilling session: it needs up to twice the Replays of the table of point 1 for each Experiment, and story sc-697 built the table of point 1.
 * **Points over Control** (Target = Control + a fixed number of points). Rejected: with 0.10, a Control of 0.95 gives 1.0, which is too strict, and a Control of 0.1 gives 0.2, which is too low.
 * **Points with a floor.** Rejected: two numbers to explain and to tune.
 * **Storing the resolved Target.** Rejected: the rule and the Control Experiment give the number, and a stored copy can differ from them.
@@ -53,7 +56,8 @@ The terms Loop, Experiment, Control Experiment, Run, Mean pass^k, Target, Rigor,
 
 ## Consequences
 
-* High roughly doubles the worst case in Runs. The budget stays the guard, and the start shows the worst case as in ADR 0010 point 23.
+* High needs 1.5 to 2 times the Runs of Medium, so it raises the worst case in Runs by as much. The budget stays the guard, and the start shows the worst case as in ADR 0010 point 23.
 * The Evalve dashboard keeps a copy of the Rigor table to show n and k before the start. A test pins the copy to the table here. The backend stays the authority for n and k.
 * The Target of a Loop has no number until the Control Experiment is collected. The Evalve MCP and the Evalve dashboard show the rule until then.
-* A Teammate who wants the old rule gives an absolute `target` of 1.0.
+* A Teammate who wants the rules of ADR 0010 gives an absolute `target` of 1.0 and an explicit n and k.
+* The default k is 2, not 3 as in ADR 0010. Sessions that pass in some Runs and fail in others count for more in the mean pass^k than with k = 3.
