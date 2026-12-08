@@ -138,9 +138,9 @@ does not cost a build:
 - Each `--secret NAME` names a Kitaru secret, which holds a value that the
   agent needs in a Run, such as a model key. A name has letters, digits, `_`
   and `-`, with a letter or a digit first and last.
-  - If Kitaru has the secret, the command attaches it as it is. It never reads
-    and never changes its value. A value of that name in your environment is
-    not used, and the output says so.
+  - If Kitaru has the secret, the command attaches it as it is. A value of that
+    name in your environment is ignored. Opting in to model discovery makes a
+    separate read after registration.
   - If Kitaru does not have it, the command needs the value one time, to make
     the secret. It takes the value from the environment variable `NAME`. With
     no such variable, it asks for the value with a hidden prompt. With no
@@ -291,6 +291,7 @@ Options:
 | `--timeout-seconds N` | Positive integer for `timeout_seconds` of the run spec, not for the build or the checks. With no flag, Kitaru uses its default. |
 | `--tool TOOL` | Capability of the agent version; repeatable, duplicates removed in order. |
 | `--secret NAME` | Kitaru secret to attach; repeatable, duplicates removed in order. |
+| `--discover-openai-models SECRET` | Declare and discover compatible models for an attached OpenAI replay secret. Requires registration. |
 | `--env NAME=value` | Plain value in the `env` of the run spec, which each Kitaru account can read; repeatable. Empty values are allowed; duplicate names and names also used as secrets are refused. |
 
 Both environment and secret names must avoid the reserved prefixes `EVALVE_`
@@ -350,6 +351,52 @@ When a cached multi-platform tag inspects as ARM despite an AMD64 pull,
 Evalve requests `image inspect --platform linux/amd64`. An engine that cannot
 resolve the AMD64 image is refused; update the engine or remove the conflicting
 cached platform. Evalve never compares base layers from different architectures.
+
+### Discover and refresh OpenAI models
+
+Opt in on a build by adding `--discover-openai-models SECRET` alongside the
+matching `--secret SECRET`. For example, StudyBot can use
+`--secret OPENAI_API_KEY --discover-openai-models OPENAI_API_KEY`. The pilot
+assumes that the agent uses first-party OpenAI Chat Completions with text
+output and function calling. An existing selected secret must provide
+`OPENAI_API_KEY`. If the builder creates the selected secret, it reads from
+the local variable named `SECRET` or the hidden prompt and stores the value
+under `OPENAI_API_KEY` in Kitaru.
+
+The declaration lives in the registered run spec and contains the binding
+UUID and the replay profile. After registration, the CLI rereads that version
+and its attached secrets, then connects directly to `api.openai.com` over
+HTTPS to list models. This request bypasses proxies configured in the CLI
+environment. A restricted key, unavailable endpoint, or ambiguous binding
+leaves registration successful and reports discovery as unavailable.
+
+The pilot accepts these exact IDs when the replay key can list them.
+
+- `gpt-5.4`
+- `gpt-5.4-2026-03-05`
+- `gpt-5.4-mini`
+- `gpt-5.4-mini-2026-03-17`
+
+StudyBot's configured `gpt-4o-mini` is outside the candidate set because OpenAI
+has announced its January 14, 2027 shutdown. The registered run spec supplies
+the baseline model. A successful listing with no compatible IDs produces an
+empty catalog. [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations)
+
+The agent version owner can repeat discovery with their normal Kitaru API key:
+
+```bash
+evalve models refresh --agent-version UUID
+```
+
+Use the UUID that `evalve build` prints. Refresh reads the registered
+declaration and works without a new Agent image. If cleanup fails after
+registration, the build error prints the refresh command for that version.
+Versions registered without a declaration are ineligible for refresh. Publishing
+requires an Evalve backend with the model catalog API. A newer published
+result, including `unavailable`, replaces the previous catalog. Exit status
+zero means the backend accepted the result. Check the output for `ready`, `empty`, or
+`unavailable` before starting a Loop with model changes. The command exits
+nonzero if it cannot publish a result.
 
 ## Loops on Fargate: rules and limits
 

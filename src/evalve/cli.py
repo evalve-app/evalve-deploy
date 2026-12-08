@@ -10,8 +10,10 @@ import socket
 import subprocess
 import sys
 from decimal import Decimal
+from pathlib import Path
+from uuid import UUID
 
-from evalve import EvalveError, build, lifecycle, power, terraform
+from evalve import EvalveError, build, lifecycle, model_catalog, power, publish, terraform
 from evalve.aws import AGENT_IMAGE_REPOSITORY, Aws, read_application_secret
 from evalve.readiness import wait_for_backend, wait_for_dashboard, wait_for_kitaru
 
@@ -111,6 +113,19 @@ def parser() -> argparse.ArgumentParser:
     )
     commands = result.add_subparsers(dest="command", required=True)
     build.add_parser(commands)
+    models = commands.add_parser(
+        "models", help="Manage an agent version's model catalog."
+    )
+    model_commands = models.add_subparsers(dest="model_command", required=True)
+    refresh = model_commands.add_parser(
+        "refresh", help="Refresh a declared OpenAI model catalog."
+    )
+    refresh.add_argument("--agent-version", required=True, type=UUID, metavar="UUID")
+    refresh.add_argument(
+        "--env-file",
+        type=Path,
+        help="Read KITARU_API_URL and KITARU_API_KEY; the environment wins.",
+    )
     up = commands.add_parser("up", help="Create or update the shared deployment.")
     for command in (
         up,
@@ -436,11 +451,26 @@ def credentials(aws: Aws) -> None:
     print(f"Username: default\nPassword: {secret['admin_password']}")
 
 
+def refresh_models(args: argparse.Namespace) -> None:
+    settings = build.read_settings(args.env_file)
+    url = settings.get("KITARU_API_URL", "").strip()
+    key = settings.get("KITARU_API_KEY", "").strip()
+    if not url or not key:
+        raise EvalveError(
+            "Set KITARU_API_URL and KITARU_API_KEY in the environment or --env-file."
+        )
+    version_id = str(args.agent_version)
+    outcome = model_catalog.discover(publish.Api(url, key), version_id)
+    print(f"Model discovery for {version_id}: {outcome}.")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         if args.command == "build":
             build.build(args)
+        elif args.command == "models":
+            refresh_models(args)
         elif args.command == "up":
             up(args)
         else:

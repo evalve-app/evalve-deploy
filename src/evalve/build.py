@@ -15,12 +15,13 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
 import tomllib
 import uuid
-from functools import cached_property
+from functools import cached_property, partial
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from http.client import HTTPException
@@ -29,7 +30,7 @@ from pathlib import Path, PurePosixPath
 from urllib.error import URLError
 from urllib.request import Request, build_opener
 
-from evalve import EvalveError, publish
+from evalve import EvalveError, model_catalog, publish
 from evalve.readiness import NoRedirect
 from evalve.supervisor.supervisor import CONTRACT_VERSION
 
@@ -171,6 +172,12 @@ def add_parser(commands) -> None:
         type=positive_integer,
         help="Run-spec timeout, not the build timeout.",
     )
+    command.add_argument(
+        "--discover-openai-models",
+        metavar="SECRET",
+        help="Discover models for first-party OpenAI Chat Completions with text and function calling. "
+        "Requires registration and an attached --secret that supplies OPENAI_API_KEY.",
+    )
     for name, metavar, description in (
         ("tool", "TOOL", "Capability of the agent version; repeatable."),
         (
@@ -187,6 +194,10 @@ def add_parser(commands) -> None:
 
 
 def validate_inputs(args) -> None:
+    if args.no_push and args.discover_openai_models is not None:
+        raise EvalveError(
+            "--discover-openai-models requires registration. Remove --no-push to discover models."
+        )
     if not args.agent.strip():
         raise EvalveError("--agent must name a Kitaru agent.")
     tokens = shlex.split(args.agent_command)
@@ -218,11 +229,23 @@ def validate_inputs(args) -> None:
     for name in args.secret:
         validate_name(name, "--secret")
         publish.check_secret_name(name)
+    if (
+        args.discover_openai_models is not None
+        and args.discover_openai_models not in args.secret
+    ):
+        raise EvalveError("--discover-openai-models must name an attached --secret.")
     for item in args.env:
         if "=" not in item:
             raise EvalveError("--env requires NAME=value.")
         name, value = item.split("=", 1)
         validate_name(name, "--env")
+        if (
+            args.discover_openai_models is not None
+            and name.upper() == model_catalog.OPENAI_KEY_ENV
+        ):
+            raise EvalveError(
+                "Attach OPENAI_API_KEY as a Kitaru secret for model discovery."
+            )
         if "\x00" in value:
             raise EvalveError("--env values cannot contain a NUL character.")
         if name in names:
@@ -940,6 +963,14 @@ def build(args, *, run=None, get_version=None) -> str:
 def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) -> str:
     validate_inputs(args)
     run = run or run_program
+    if args.discover_openai_models is not None:
+        private = {args.discover_openai_models.upper(), model_catalog.OPENAI_KEY_ENV}
+        # The builder can create the secret from its own environment. Git and
+        # the image engine do not need either spelling of the provider key.
+        child_env = {
+            name: value for name, value in os.environ.items() if name.upper() not in private
+        }
+        run = partial(run, env=child_env)
     get_version = get_version or server_version
     settings = read_settings(args.env_file)
     url = settings.get("KITARU_API_URL", "").strip()
@@ -1041,6 +1072,16 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
             if failures
             else ""
         )
+        if (
+            failures
+            and args.discover_openai_models is not None
+            and publication is not None
+            and publication.version is not None
+        ):
+            version_id, _ = publication.version
+            message += (
+                f" Run `evalve models refresh --agent-version {version_id}` to discover models."
+            )
         # After the push, each stop gets the same text, then its reason.
         unregistered = publish.unregistered(publication)
         made = publish.made_secrets(publication) if unregistered else ""
@@ -1076,4 +1117,16 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
         return final_name
     if final_name:
         print(f"Local image: {final_name}")
+    if args.discover_openai_models is not None:
+        # A signal deferred at the end of cleanup must also stop discovery.
+        interruptions.cleaning = False
+        if interruptions.signum is not None:
+            raise BuildInterrupted(interruptions.signum)
+        version_id, _ = publication.version
+        try:
+            outcome = model_catalog.discover(publication.api, version_id)
+        except EvalveError as exc:
+            print(f"Model discovery: {exc}", file=sys.stderr)
+        else:
+            print(f"Model discovery: {outcome}.")
     return final_name or publication.target
