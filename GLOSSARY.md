@@ -66,15 +66,15 @@ The number by which a Loop judges an Experiment: the mean, over the sessions of 
 _Avoid_: pass rate, score (for this number)
 
 **Rigor**:
-How much evidence a Loop needs before it accepts an Experiment: Low, Medium or High. It sets the number of Runs of each Experiment and the k of pass^k.
+Low, Medium or High. It sets the number of Runs of each Experiment, the k of pass^k and the default Improvement over Control. Low gives 50%, Medium gives 75% and High gives 90%. Medium is the default Rigor.
 _Avoid_: level, success criteria, confidence, tier
 
 **Target**:
-The mean pass^k that an Experiment must reach to pass. It is fixed when the Loop starts, as a value or as an Improvement over Control. With an Improvement over Control, it is known when the Control Experiment is collected. When the Teammate gives neither, the Improvement over Control is 50%.
+The mean pass^k that an Experiment must reach to pass. An absolute Target takes precedence. With an Improvement over Control, the rule is fixed when the Loop starts and the Target is known when the Control Experiment is collected. A start that gives neither `target` nor `improvement_over_control` uses 75% Improvement over Control.
 _Avoid_: threshold, goal
 
 **Improvement over Control**:
-The share of the Control Experiment's shortfall from a mean pass^k of 1.0 that the Target asks an Experiment to remove.
+The share of the Control Experiment's shortfall from a mean pass^k of 1.0 that the Target asks an Experiment to remove. In New Loop, Low gives 50%, Medium gives 75% and High gives 90%. An explicit Improvement over Control overrides the value from Rigor.
 _Avoid_: delta, uplift, margin, gap
 
 **Judge**:
@@ -148,6 +148,18 @@ _Avoid_: Loop MCP, MCP server (alone), Kitaru MCP
 **Coding agent**:
 The AI assistant on a Teammate's machine that calls the Evalve MCP. "Agent" alone is the agent that a Loop tests.
 _Avoid_: agent (alone), client
+
+**Handoff prompt**:
+Text that the Evalve dashboard writes for a Teammate to paste into a coding agent. The coding agent uses it to start the Loop.
+_Avoid_: "prompt" alone for this meaning. "Prompt" alone is the system prompt of the agent, which a Loop changes.
+
+**Approved setup**:
+The New Loop values that a Teammate locks with Approve. The Handoff prompt carries those values. The coding agent starts the Loop only if it can use them exactly.
+_Avoid_: config, parameters, plan
+
+**Blocker**:
+The reason a coding agent cannot start the Loop with the Approved setup. The coding agent reports the Blocker and stops.
+_Avoid_: refusal (a Preflight refusal can cause a Blocker), error
 
 **Agent image**:
 The container image that holds one agent at one commit, with what it needs to run its Runs on AWS: the Kitaru worker and the Supervisor.
