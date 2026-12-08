@@ -384,6 +384,59 @@ class PushTest(unittest.TestCase):
         self.assertNotIn(SECRET_VALUE, message)
         self.assert_no_build()
 
+    def setup_refresh_version(self, *, declared=True):
+        env = {}
+        if declared:
+            env[model_catalog.DECLARATION_ENV] = model_catalog.declaration(EXISTING_ID)
+        self.services.registered_version = {
+            "id": VERSION_ID,
+            "run_spec": {"env": env, "secret_ids": [EXISTING_ID]},
+            "capabilities": {},
+        }
+        self.services.secret_values[EXISTING_ID] = {"OPENAI_API_KEY": SECRET_VALUE}
+
+    def refresh(self):
+        stream = io.StringIO()
+        with redirect_stdout(stream), redirect_stderr(stream):
+            code = cli.main(["models", "refresh", "--agent-version", VERSION_ID])
+        self.output += stream.getvalue()
+        return code
+
+    @patch.object(model_catalog, "list_compatible_models", return_value=["gpt-5.4-mini"])
+    def test_refresh_publishes_for_the_exact_version_without_rebuilding(self, list_models):
+        self.setup_refresh_version()
+        self.assertEqual(self.refresh(), 0)
+        list_models.assert_called_once_with(SECRET_VALUE)
+        self.assertEqual(self.catalog_result()["models"], [{"id": "gpt-5.4-mini"}])
+        self.assertIn(f"{VERSION_ID}: ready", self.output)
+        self.assert_no_build()
+
+    @patch.object(model_catalog, "list_compatible_models")
+    def test_refresh_of_an_undeclared_version_reports_unavailable(self, list_models):
+        self.setup_refresh_version(declared=False)
+        self.assertEqual(self.refresh(), 1)
+        self.assertIn("unavailable for a version without an OpenAI replay declaration", self.output)
+        list_models.assert_not_called()
+        self.assertEqual([request.method for request in self.services.requests], ["GET"])
+
+    @patch.object(model_catalog, "list_compatible_models")
+    def test_refresh_of_a_non_owner_does_not_read_secrets(self, list_models):
+        self.setup_refresh_version()
+        self.services.catalog_reservation_status = 403
+        self.assertEqual(self.refresh(), 1)
+        self.assertIn("requires the Kitaru API key of the agent version owner", self.output)
+        list_models.assert_not_called()
+        self.assertFalse(self.services.calls("GET", f"/api/v1/secrets/{EXISTING_ID}"))
+
+    @patch.object(model_catalog, "list_compatible_models", return_value=[])
+    def test_refresh_reports_a_backend_publication_failure_and_exits_nonzero(self, list_models):
+        self.setup_refresh_version()
+        self.services.catalog_result_status = 503
+        self.assertEqual(self.refresh(), 1)
+        self.assertIn("Could not publish the model discovery result", self.output)
+        self.assertNotIn(SECRET_VALUE, self.output)
+        list_models.assert_called_once_with(SECRET_VALUE)
+
     def assert_logout_is_last_engine_use_of_the_registry(self):
         [(argv, _)] = self.programs.commands("logout")
         self.assertEqual(argv, ["docker", "logout", REGISTRY])
