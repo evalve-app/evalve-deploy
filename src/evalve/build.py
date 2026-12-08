@@ -1101,7 +1101,13 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
         print(f"Local image: {final_name}")
         print("Nothing was pushed and nothing was registered.")
         return final_name
+    if final_name:
+        print(f"Local image: {final_name}")
     if args.discover_openai_models is not None:
+        # A signal deferred at the end of cleanup must also stop discovery.
+        interruptions.cleaning = False
+        if interruptions.signum is not None:
+            raise BuildInterrupted(interruptions.signum)
         version_id, _ = publication.version
         try:
             outcome = model_catalog.discover(publication.api, version_id)
@@ -1109,6 +1115,4 @@ def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) ->
             print(f"Model discovery: {exc}", file=sys.stderr)
         else:
             print(f"Model discovery: {outcome}.")
-    if final_name:
-        print(f"Local image: {final_name}")
     return final_name or publication.target

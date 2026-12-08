@@ -374,6 +374,31 @@ class PushTest(unittest.TestCase):
         self.assertIn("Could not reserve model discovery", self.output)
         self.assertNotIn(SECRET_VALUE, self.output)
 
+    def test_cancelling_during_discovery_stops_before_publication(self):
+        self.services.secret_values[EXISTING_ID] = {"OPENAI_API_KEY": SECRET_VALUE}
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(signal=signum):
+                self.services.requests.clear()
+
+                def interrupt_listing(_key):
+                    signal.raise_signal(signum)
+                    return ["gpt-5.4"]
+
+                with (
+                    patch.object(model_catalog, "list_compatible_models", interrupt_listing),
+                    self.assertRaises(build.BuildInterrupted) as interruption,
+                ):
+                    self.execute(
+                        "--secret", "EXISTING", "--discover-openai-models", "EXISTING"
+                    )
+
+                self.assertEqual(interruption.exception.signum, signum)
+                self.assertEqual(self.services.registered_version["id"], VERSION_ID)
+                self.assertFalse(
+                    any(request.path.endswith("/result") for request in self.services.requests),
+                    "Discovery published a catalog after cancellation.",
+                )
+
     def test_discovery_requires_an_attached_secret_and_refuses_a_plain_key(self):
         self.refused("must name an attached --secret", "--discover-openai-models", "EXISTING")
         message = self.refused(
