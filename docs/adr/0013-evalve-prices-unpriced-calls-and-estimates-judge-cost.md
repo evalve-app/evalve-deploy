@@ -6,7 +6,7 @@ This ADR changes points 23, 26 and 29 of [ADR 0010](0010-a-loop-passes-on-the-me
 
 The accrued spend of a Loop has one source today: Kitaru's `session.cost`. Kitaru leaves that cost null when any `llm_call` node of the session is unpriced, and the Run is then charged its whole estimate. The evaluations of Judges are never counted. We decided that the backend prices the unpriced model calls from their tokens, and that it counts a Judge cost estimate for each evaluation by a Judge. We chose this because the budget is the one guard for cost (ADR 0010), and it guards well only when the accrued spend is close to the real spend.
 
-The terms Loop, Experiment, Run, Replay, Judge, Judge cost estimate, Preflight and Teammate are in `GLOSSARY.md`.
+The terms Loop, Run, Judge, Judge cost estimate, Preflight, Coding agent, Evalve backend and Operator are in `GLOSSARY.md`.
 
 ## Decision
 
@@ -17,7 +17,7 @@ The terms Loop, Experiment, Run, Replay, Judge, Judge cost estimate, Preflight a
    1. The override table `MODEL_PRICES` in the backend source (`pricing.py`). A change to the table is a PR and a release.
    2. `genai-prices>=0.3,<0.4`, with the prices of the package version. The backend fetches no prices at runtime.
 3. **The provider.** Kitaru's `model_provider` is free text. A table maps it to the provider ids of genai-prices. A provider that is not in the table is matched by the model name only.
-4. **A call that stays unpriced** keeps today's charge: the Run is charged the higher of its recorded cost and its estimate.
+4. **A call that stays unpriced** keeps today's charge: the Run is charged the higher of its recorded cost and the estimate of the Run.
 
 ### Judges
 
@@ -25,7 +25,7 @@ The terms Loop, Experiment, Run, Replay, Judge, Judge cost estimate, Preflight a
 6. **The model of a Judge.** The backend takes the first of these that gives a value:
    1. `judge_models[<evaluator reference>]`, where the reference is the `name@version` of the evaluator.
    2. `evaluator_params.model`.
-   3. For `typesafe`, the newest jev model in genai-prices.
+   3. For `typesafe`, the newest `jev-` model of the provider `typesafe` in genai-prices.
    4. The start field `judge_estimate_usd`, a cost for each evaluation.
    5. Otherwise $0, and the evaluator reference goes into `judge_cost_unknown`.
 7. **An unknown Judge cost** gives a warning in the Preflight and in the status. It does not refuse the start.
