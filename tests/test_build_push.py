@@ -271,6 +271,7 @@ class PushTest(unittest.TestCase):
     def test_declares_and_discovers_the_new_openai_binding(self, list_models):
         name = "DISCOVERY_SECRET"
         os.environ[name] = SECRET_VALUE
+        os.environ["OPENAI_API_KEY"] = "sk-unrelated-local-key"
         self.execute("--secret", name, "--discover-openai-models", name)
         [request] = self.services.calls("POST", "/api/v1/secrets")
         self.assertEqual(
@@ -303,6 +304,9 @@ class PushTest(unittest.TestCase):
         })
         self.assertNotIn(SECRET_VALUE, self.output + json.dumps([spec, result]))
         self.assertIn("Model discovery: ready (1 found).", self.output)
+        for _, options in self.programs.calls:
+            self.assertNotIn(name, options["env"])
+            self.assertNotIn("OPENAI_API_KEY", options["env"])
 
     @patch.object(model_catalog, "list_compatible_models", return_value=[])
     def test_discovery_uses_an_existing_secret_even_if_a_local_value_is_supplied(self, list_models):

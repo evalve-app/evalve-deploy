@@ -21,7 +21,7 @@ import tempfile
 import threading
 import tomllib
 import uuid
-from functools import cached_property
+from functools import cached_property, partial
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from http.client import HTTPException
@@ -959,6 +959,14 @@ def build(args, *, run=None, get_version=None) -> str:
 def _build(args, interruptions: _BuildSignals, *, run=None, get_version=None) -> str:
     validate_inputs(args)
     run = run or run_program
+    if args.discover_openai_models is not None:
+        private = {args.discover_openai_models.upper(), model_catalog.OPENAI_KEY_ENV}
+        # The builder can create the secret from its own environment. Git and
+        # the image engine do not need either spelling of the provider key.
+        child_env = {
+            name: value for name, value in os.environ.items() if name.upper() not in private
+        }
+        run = partial(run, env=child_env)
     get_version = get_version or server_version
     settings = read_settings(args.env_file)
     url = settings.get("KITARU_API_URL", "").strip()
