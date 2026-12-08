@@ -23,7 +23,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
-from evalve import EvalveError
+from evalve import EvalveError, model_catalog
 from evalve.readiness import NoRedirect
 from evalve.supervisor.supervisor import CONTRACT_VERSION
 
@@ -179,10 +179,10 @@ class Api:
         self.private.append(password)
         return reply
 
-    def make_secret(self, name: str, value: str) -> str | None:
+    def make_secret(self, name: str, value: str, *, env_name: str) -> str | None:
         """The ID of the new secret, or nothing when Kitaru has the name."""
         status, reply = self.request(
-            "POST", "/api/v1/secrets", {"name": name, "values": {name: value}}
+            "POST", "/api/v1/secrets", {"name": name, "values": {env_name: value}}
         )
         if status == 409:
             return None
@@ -329,8 +329,10 @@ def publish(
         if podman
         else pushed_digest(engine, target, f"{registry}/{repository}")
     )
+    discovery_secret = args.discover_openai_models
     for name, value in publication.values.items():
-        made = api.make_secret(name, value)
+        env_name = model_catalog.OPENAI_KEY_ENV if name == discovery_secret else name
+        made = api.make_secret(name, value, env_name=env_name)
         if made is not None:
             publication.made.append(name)
         else:
@@ -352,6 +354,10 @@ def publish(
         },
         "secret_ids": list(publication.secrets.values()),
     }
+    if discovery_secret is not None:
+        run_spec["env"][model_catalog.DECLARATION_ENV] = model_catalog.declaration(
+            publication.secrets[discovery_secret]
+        )
     if args.timeout_seconds is not None:
         run_spec["timeout_seconds"] = args.timeout_seconds
     publication.version = api.register(

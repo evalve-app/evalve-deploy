@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from evalve import EvalveError, build, cli, publish
+from evalve import EvalveError, build, cli, model_catalog, publish
 from test_build import COMMIT, VERSION, Programs
 
 KEY = "KITKEY_builder-key"
@@ -227,6 +227,38 @@ class PushTest(unittest.TestCase):
 
     def assert_no_build(self):
         self.assertEqual(self.programs.commands("build"), [])
+
+    def test_declares_the_openai_binding_in_the_registered_run_spec(self):
+        name = "DISCOVERY_SECRET"
+        os.environ[name] = SECRET_VALUE
+        self.execute("--secret", name, "--discover-openai-models", name)
+        [request] = self.services.calls("POST", "/api/v1/secrets")
+        self.assertEqual(request.body, {"name": name, "values": {"OPENAI_API_KEY": SECRET_VALUE}})
+        spec = self.registered()["run_spec"]
+        self.assertEqual(spec["secret_ids"], [self.services.secrets[name]])
+        self.assertEqual(
+            json.loads(spec["env"][model_catalog.DECLARATION_ENV]),
+            {
+                "schema_version": 1,
+                "provider": "openai",
+                "base_url": "https://api.openai.com/v1",
+                "secret_id": self.services.secrets[name],
+                "key_env": "OPENAI_API_KEY",
+                "generation_api": "chat_completions",
+                "required_features": ["text_output", "function_calling"],
+            },
+        )
+        self.assertNotIn(SECRET_VALUE, self.output + json.dumps(spec))
+
+    def test_discovery_requires_an_attached_secret_and_refuses_a_plain_key(self):
+        self.refused("must name an attached --secret", "--discover-openai-models", "EXISTING")
+        message = self.refused(
+            "Attach OPENAI_API_KEY as a Kitaru secret",
+            "--secret", "EXISTING", "--discover-openai-models", "EXISTING",
+            "--env", f"OPENAI_API_KEY={SECRET_VALUE}",
+        )  # fmt: skip
+        self.assertNotIn(SECRET_VALUE, message)
+        self.assert_no_build()
 
     def assert_logout_is_last_engine_use_of_the_registry(self):
         [(argv, _)] = self.programs.commands("logout")

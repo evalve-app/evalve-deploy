@@ -29,7 +29,7 @@ from pathlib import Path, PurePosixPath
 from urllib.error import URLError
 from urllib.request import Request, build_opener
 
-from evalve import EvalveError, publish
+from evalve import EvalveError, model_catalog, publish
 from evalve.readiness import NoRedirect
 from evalve.supervisor.supervisor import CONTRACT_VERSION
 
@@ -171,6 +171,12 @@ def add_parser(commands) -> None:
         type=positive_integer,
         help="Run-spec timeout, not the build timeout.",
     )
+    command.add_argument(
+        "--discover-openai-models",
+        metavar="SECRET",
+        help="Discover models for first-party OpenAI Chat Completions with text and function calling. "
+        "Name an attached --secret that supplies OPENAI_API_KEY.",
+    )
     for name, metavar, description in (
         ("tool", "TOOL", "Capability of the agent version; repeatable."),
         (
@@ -218,11 +224,23 @@ def validate_inputs(args) -> None:
     for name in args.secret:
         validate_name(name, "--secret")
         publish.check_secret_name(name)
+    if (
+        args.discover_openai_models is not None
+        and args.discover_openai_models not in args.secret
+    ):
+        raise EvalveError("--discover-openai-models must name an attached --secret.")
     for item in args.env:
         if "=" not in item:
             raise EvalveError("--env requires NAME=value.")
         name, value = item.split("=", 1)
         validate_name(name, "--env")
+        if (
+            args.discover_openai_models is not None
+            and name.upper() == model_catalog.OPENAI_KEY_ENV
+        ):
+            raise EvalveError(
+                "Attach OPENAI_API_KEY as a Kitaru secret for model discovery."
+            )
         if "\x00" in value:
             raise EvalveError("--env values cannot contain a NUL character.")
         if name in names:
