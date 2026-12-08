@@ -20,6 +20,14 @@ The terms Loop, Experiment, Control Experiment, Run, Mean pass^k, Target, Rigor,
    | Medium (default) | (5, 2) | (4, 2) | (3, 2) |
    | High | (10, 3) | (6, 3) | (5, 3) |
 
+   _Note of 2026-12-08 ([sc-708](https://app.shortcut.com/team-4-1/story/708)): In New Loop, a Rigor also sets the default Improvement over Control._
+
+   | Rigor | Default Improvement over Control |
+   |---|---|
+   | Low | 50% |
+   | Medium (default) | 75% |
+   | High | 90% |
+
    For Medium, n is at or below the default n of ADR 0010, so that each Experiment needs fewer Replays. With no Rigor, n and k, a Loop gets Medium, so the default k is 2.
 
 2. **An explicit n or k.** An explicit n or k in the start call overrides the value that the Rigor gives. The check k ≤ n still applies to the values that result.
@@ -29,7 +37,9 @@ The terms Loop, Experiment, Control Experiment, Run, Mean pass^k, Target, Rigor,
 
 4. **The rule.** Target = Control + g × (1 − Control).
    * Control is the mean pass^k of the first n Runs of the Control Experiment.
-   * g is the Improvement over Control, with 0 < g ≤ 1. The default is 0.5.
+   * g is the Improvement over Control, with 0 < g ≤ 1.
+
+   _Note of 2026-12-08 ([sc-708](https://app.shortcut.com/team-4-1/story/708)): The default Improvement over Control in New Loop comes from Rigor, as shown in point 1. An explicit Improvement over Control overrides that value. A start that gives neither `target` nor `improvement_over_control` uses 75%._
 5. **Rounding.** Control is rounded to hundredths, half up, before the rule is applied. The result is rounded in the same way.
 6. **An absolute Target.** An absolute `target` in the start call overrides the rule. A start call that gives both `target` and `improvement_over_control` is refused.
 7. **Fixed at the start, derived each time.** The rule is fixed when the Loop starts, and no call changes it later. The number follows from the rule and from the Control Experiment. The backend derives it each time it needs it, and does not store it. Before the Control Experiment is collected, the Target has no number.
@@ -43,6 +53,8 @@ The terms Loop, Experiment, Control Experiment, Run, Mean pass^k, Target, Rigor,
    | 0.60 | 0.80 |
    | 0.95 | 0.98 |
    | 1.00 | `already_passing` |
+
+   With a Control of 0.60, the New Loop presets give a Target of 0.80 for Low, 0.90 for Medium and 0.96 for High.
 
    The Control Experiment reaches its own Target only at 1.0, so a Loop with a relative Target ends as `already_passing` only when the Control Experiment has a mean pass^k of 1.0 (ADR 0010 point 7).
 
