@@ -3,10 +3,11 @@
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from hashlib import sha256
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from evalve import EvalveError
 from evalve.readiness import NoRedirect
@@ -33,6 +34,13 @@ OPENAI_MODELS = frozenset(
 )
 OPENAI_REPLY_BYTES = 2 * 1024 * 1024
 OPENAI_TIMEOUT = 15
+UNAVAILABLE_MESSAGES = {
+    "ambiguous_binding": "the OpenAI replay binding is ambiguous",
+    "unsupported_provider": "the OpenAI endpoint or replay profile could not be verified",
+    "binding_unreadable": "Kitaru did not provide a readable replay binding",
+    "credential_restricted": "OpenAI refused to list models for the replay credential",
+    "provider_unavailable": "the OpenAI model list could not be reached or read",
+}
 
 
 class DiscoveryUnavailable(Exception):
@@ -182,3 +190,97 @@ def list_compatible_models(key: str) -> list[str]:
     ):
         raise DiscoveryUnavailable("provider_unavailable")
     return sorted(OPENAI_MODELS.intersection(model["id"] for model in models))
+
+
+def fingerprint(version: dict) -> str:
+    """Match SC-712's fingerprint of Kitaru's returned run spec and capabilities."""
+    source = {"run_spec": version.get("run_spec"), "capabilities": version.get("capabilities")}
+    canonical = json.dumps(source, sort_keys=True, separators=(",", ":"))
+    return sha256(canonical.encode()).hexdigest()
+
+
+def put_catalog(api, path: str, error_message: str, body=None) -> tuple[int, object]:
+    # SC-712 identifies a retry by the request UUID and accepts the same result twice.
+    try:
+        status, reply = api.request("PUT", path, body)
+    except EvalveError:
+        status, reply = 503, None
+    if status not in (502, 503, 504):
+        return status, reply
+    try:
+        return api.request("PUT", path, body)
+    except EvalveError:
+        raise EvalveError(error_message) from None
+
+
+def discover(api, version_id: str) -> str:
+    """Reserve and publish one discovery result for the exact registered version."""
+    if not is_uuid(version_id):
+        raise EvalveError("Model discovery needs the agent version UUID.")
+    status, version = api.request("GET", f"/api/v1/agent-versions/{version_id}")
+    if status != 200 or not isinstance(version, dict) or version.get("id") != version_id:
+        raise EvalveError(f"Could not read the registered agent version (HTTP {status}).")
+    spec = version.get("run_spec")
+    env = spec.get("env") if isinstance(spec, dict) else None
+    if not isinstance(env, dict) or DECLARATION_ENV not in env:
+        raise EvalveError(
+            "Model discovery is unavailable for a version without an OpenAI replay declaration."
+        )
+
+    request_id = str(uuid4())
+    path = f"/evalve/v1/agent-versions/{version_id}/model-catalog/attempts/{request_id}"
+    reserve_error = "Could not reserve model discovery with the Evalve backend."
+    status, attempt = put_catalog(api, path, reserve_error)
+    if status in (401, 403):
+        raise EvalveError(
+            "Model discovery requires the Kitaru API key of the agent version owner."
+        )
+    if status != 200 or not isinstance(attempt, dict):
+        raise EvalveError(f"{reserve_error} HTTP {status}.")
+    number = attempt.get("attempt_number")
+    can_publish = attempt.get("can_publish_models")
+    if (
+        attempt.get("request_id") != request_id
+        or type(number) is not int
+        or not 0 < number < 2**63
+        or type(can_publish) is not bool
+    ):
+        raise EvalveError("The Evalve backend returned an invalid model discovery reservation.")
+    spec_hash = fingerprint(version)
+    if attempt.get("run_spec_fingerprint") != spec_hash:
+        raise EvalveError(
+            "The agent version changed before discovery. Refresh the model catalog again."
+        )
+
+    result = {"attempt_number": number, "provider": "openai"}
+    try:
+        if not can_publish:
+            raise DiscoveryUnavailable("binding_unreadable")
+        binding = read_binding(api, spec)
+        model_ids = list_compatible_models(binding.key)
+    except DiscoveryUnavailable as error:
+        result.update(status="unavailable", reason=error.reason)
+        outcome = f"unavailable ({UNAVAILABLE_MESSAGES[error.reason]})"
+    else:
+        result.update(
+            status="discovered",
+            run_spec_fingerprint=spec_hash,
+            binding_id=binding.id,
+            credential_revision=binding.revision,
+            models=[{"id": model_id} for model_id in model_ids],
+        )
+        outcome = (
+            f"ready ({len(model_ids)} found)"
+            if model_ids
+            else "empty (no compatible models)"
+        )
+
+    publication_error = "Could not publish the model discovery result."
+    status, _ = put_catalog(api, path + "/result", publication_error, result)
+    if status == 409:
+        raise EvalveError(
+            "The replay binding changed or another result is newer. Refresh the model catalog again."
+        )
+    if status != 204:
+        raise EvalveError(f"{publication_error} HTTP {status}.")
+    return outcome

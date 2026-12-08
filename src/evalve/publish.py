@@ -110,7 +110,7 @@ class Api:
             ) from exc
         try:
             return status, json.loads(raw) if len(raw) <= REPLY_BYTES else None
-        except ValueError:
+        except (ValueError, RecursionError):
             return status, None
 
     def text(self, reply) -> str:

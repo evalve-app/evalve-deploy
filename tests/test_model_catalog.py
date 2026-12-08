@@ -4,7 +4,7 @@ import unittest
 from urllib.error import HTTPError, URLError
 from unittest.mock import MagicMock, Mock, patch
 
-from evalve import model_catalog as catalog
+from evalve import EvalveError, model_catalog as catalog
 from evalve.readiness import NoRedirect
 
 
@@ -122,3 +122,16 @@ class ProviderTest(unittest.TestCase):
         opener.return_value.open.side_effect = URLError(PROVIDER_KEY)
         with self.assertRaisesRegex(catalog.DiscoveryUnavailable, "^provider_unavailable$"):
             catalog.list_compatible_models(PROVIDER_KEY)
+
+
+class PublicationTest(unittest.TestCase):
+    def test_retries_the_same_catalog_write_after_a_lost_response(self):
+        api = Mock()
+        api.request.side_effect = [EvalveError("Connection lost"), (204, None)]
+        path = "/evalve/v1/agent-versions/version/model-catalog/attempts/request/result"
+        body = {"attempt_number": 5, "status": "unavailable"}
+        self.assertEqual(catalog.put_catalog(api, path, "Could not publish", body), (204, None))
+        self.assertEqual(
+            [attempt.args for attempt in api.request.call_args_list],
+            [("PUT", path, body), ("PUT", path, body)],
+        )

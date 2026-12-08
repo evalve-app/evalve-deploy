@@ -72,6 +72,10 @@ class Services(ThreadingHTTPServer):
         self.credentials = []
         self.secret_reply = None
         self.registration = None
+        self.registered_version = None
+        self.secret_values = {}
+        self.catalog_reservation_status = 200
+        self.catalog_result_status = 204
         self.lookup = None
         threading.Thread(
             target=self.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
@@ -107,6 +111,7 @@ class Services(ThreadingHTTPServer):
                 detail = f"Secret name '{name}' is already registered"
                 return 409, {"detail": detail}, {}
             self.secrets[name] = f"44444444-4444-4444-8444-{len(self.secrets):012d}"
+            self.secret_values[self.secrets[name]] = request.body["values"]
             return 201, {"id": self.secrets[name], "name": name}, {}
         if key == ("POST", "/evalve/v1/agent-images/push-credential"):
             if self.credentials:
@@ -115,7 +120,34 @@ class Services(ThreadingHTTPServer):
         if key == ("POST", f"/api/v1/agents/{AGENT_ID}/versions"):
             if self.registration is not None:
                 return self.registration
+            self.registered_version = {
+                "id": VERSION_ID,
+                "run_spec": {"timeout_seconds": 3600, **request.body["run_spec"]},
+                "capabilities": {"skills": [], **request.body["capabilities"]},
+            }
             return 201, {"id": VERSION_ID, "agent_id": AGENT_ID, "version": 7}, {}
+        if key == ("GET", f"/api/v1/agent-versions/{VERSION_ID}") and self.registered_version:
+            return 200, self.registered_version, {}
+        if request.method == "GET" and request.path.startswith("/api/v1/secrets/"):
+            secret_id = request.path.rsplit("/", 1)[-1]
+            if secret_id in self.secret_values and request.query == {"include_values": ["true"]}:
+                return 200, {
+                    "id": secret_id,
+                    "values": self.secret_values[secret_id],
+                    "updated": "2026-12-08T19:00:00Z",
+                }, {}
+        attempts = f"/evalve/v1/agent-versions/{VERSION_ID}/model-catalog/attempts/"
+        if request.method == "PUT" and request.path.startswith(attempts):
+            if request.path.endswith("/result"):
+                return self.catalog_result_status, {"detail": SECRET_VALUE}, {}
+            if self.catalog_reservation_status != 200:
+                return self.catalog_reservation_status, {"detail": SECRET_VALUE}, {}
+            return 200, {
+                "request_id": request.path.rsplit("/", 1)[-1],
+                "attempt_number": 7,
+                "run_spec_fingerprint": model_catalog.fingerprint(self.registered_version),
+                "can_publish_models": True,
+            }, {}
         return 404, {"detail": "Not Found"}, {}
 
     def calls(self, method, path):
@@ -228,12 +260,22 @@ class PushTest(unittest.TestCase):
     def assert_no_build(self):
         self.assertEqual(self.programs.commands("build"), [])
 
-    def test_declares_the_openai_binding_in_the_registered_run_spec(self):
+    def catalog_result(self):
+        [request] = [
+            request for request in self.services.requests
+            if request.method == "PUT" and request.path.endswith("/result")
+        ]
+        return request.body
+
+    @patch.object(model_catalog, "list_compatible_models", return_value=["gpt-5.4"])
+    def test_declares_and_discovers_the_new_openai_binding(self, list_models):
         name = "DISCOVERY_SECRET"
         os.environ[name] = SECRET_VALUE
         self.execute("--secret", name, "--discover-openai-models", name)
         [request] = self.services.calls("POST", "/api/v1/secrets")
-        self.assertEqual(request.body, {"name": name, "values": {"OPENAI_API_KEY": SECRET_VALUE}})
+        self.assertEqual(
+            request.body, {"name": name, "values": {"OPENAI_API_KEY": SECRET_VALUE}}
+        )
         spec = self.registered()["run_spec"]
         self.assertEqual(spec["secret_ids"], [self.services.secrets[name]])
         self.assertEqual(
@@ -248,7 +290,85 @@ class PushTest(unittest.TestCase):
                 "required_features": ["text_output", "function_calling"],
             },
         )
-        self.assertNotIn(SECRET_VALUE, self.output + json.dumps(spec))
+        list_models.assert_called_once_with(SECRET_VALUE)
+        result = self.catalog_result()
+        self.assertEqual(result, {
+            "attempt_number": 7,
+            "provider": "openai",
+            "status": "discovered",
+            "run_spec_fingerprint": model_catalog.fingerprint(self.services.registered_version),
+            "binding_id": self.services.secrets[name],
+            "credential_revision": "2026-12-08T19:00:00+00:00",
+            "models": [{"id": "gpt-5.4"}],
+        })
+        self.assertNotIn(SECRET_VALUE, self.output + json.dumps([spec, result]))
+        self.assertIn("Model discovery: ready (1 found).", self.output)
+
+    @patch.object(model_catalog, "list_compatible_models", return_value=[])
+    def test_discovery_uses_an_existing_secret_even_if_a_local_value_is_supplied(self, list_models):
+        os.environ["EXISTING"] = "sk-unused-local-key"
+        self.services.secret_values[EXISTING_ID] = {"OPENAI_API_KEY": SECRET_VALUE}
+        self.execute("--secret", "EXISTING", "--discover-openai-models", "EXISTING")
+        list_models.assert_called_once_with(SECRET_VALUE)
+        self.assertFalse(self.services.calls("POST", "/api/v1/secrets"))
+        self.assertEqual(self.catalog_result()["models"], [])
+        self.assertIn("Model discovery: empty (no compatible models).", self.output)
+
+    @patch.object(model_catalog, "list_compatible_models", return_value=["gpt-5.4"])
+    def test_discovery_uses_the_registration_race_winners_stored_key(self, list_models):
+        name = "RACE_SECRET"
+        winning_id = "55555555-5555-4555-8555-555555555555"
+        winning_key = "sk-winning-key"
+        os.environ[name] = SECRET_VALUE
+        real = self.services.reply
+
+        def made_by_a_different_builder(request):
+            if (request.method, request.path) == ("POST", "/api/v1/secrets"):
+                self.services.secrets[name] = winning_id
+                self.services.secret_values[winning_id] = {"OPENAI_API_KEY": winning_key}
+            return real(request)
+
+        self.services.reply = made_by_a_different_builder
+        self.execute("--secret", name, "--discover-openai-models", name)
+        self.assertEqual(self.registered()["run_spec"]["secret_ids"], [winning_id])
+        list_models.assert_called_once_with(winning_key)
+        self.assertEqual(self.catalog_result()["binding_id"], winning_id)
+        self.assertNotIn(winning_key, self.output + json.dumps(self.catalog_result()))
+
+    @patch.object(model_catalog, "list_compatible_models")
+    def test_provider_refusal_and_outage_leave_registration_successful(self, list_models):
+        self.services.secret_values[EXISTING_ID] = {"OPENAI_API_KEY": SECRET_VALUE}
+        for reason in ("credential_restricted", "provider_unavailable"):
+            with self.subTest(reason=reason):
+                self.services.requests.clear()
+                list_models.side_effect = model_catalog.DiscoveryUnavailable(reason)
+                self.execute("--secret", "EXISTING", "--discover-openai-models", "EXISTING")
+                self.assertEqual(self.catalog_result(), {
+                    "attempt_number": 7,
+                    "provider": "openai",
+                    "status": "unavailable",
+                    "reason": reason,
+                })
+        self.assertNotIn(SECRET_VALUE, self.output)
+
+    @patch.object(model_catalog, "list_compatible_models")
+    def test_custom_endpoint_leaves_registration_successful_and_makes_no_provider_call(self, list_models):
+        self.execute(
+            "--secret", "EXISTING", "--discover-openai-models", "EXISTING",
+            "--env", "OPENAI_BASE_URL=https://proxy.example.invalid/v1",
+        )  # fmt: skip
+        list_models.assert_not_called()
+        self.assertEqual(self.catalog_result()["reason"], "unsupported_provider")
+
+    @patch.object(model_catalog, "list_compatible_models")
+    def test_missing_catalog_api_leaves_registration_successful(self, list_models):
+        self.services.catalog_reservation_status = 404
+        self.execute("--secret", "EXISTING", "--discover-openai-models", "EXISTING")
+        list_models.assert_not_called()
+        self.assertFalse(self.services.calls("GET", f"/api/v1/secrets/{EXISTING_ID}"))
+        self.assertIn(f"Agent version: {VERSION_ID}", self.output)
+        self.assertIn("Could not reserve model discovery", self.output)
+        self.assertNotIn(SECRET_VALUE, self.output)
 
     def test_discovery_requires_an_attached_secret_and_refuses_a_plain_key(self):
         self.refused("must name an attached --secret", "--discover-openai-models", "EXISTING")
