@@ -444,6 +444,18 @@ class PushTest(unittest.TestCase):
         self.assertIn(f"{VERSION_ID}: ready", self.output)
         self.assert_no_build()
 
+    @patch.object(
+        model_catalog,
+        "list_compatible_models",
+        side_effect=model_catalog.DiscoveryUnavailable("provider_unavailable"),
+    )
+    def test_refresh_reports_an_unavailable_result_when_publication_succeeds(self, list_models):
+        self.setup_refresh_version()
+        self.assertEqual(self.refresh(), 0)
+        self.assertEqual(self.catalog_result()["status"], "unavailable")
+        self.assertIn(f"{VERSION_ID}: unavailable", self.output)
+        list_models.assert_called_once_with(SECRET_VALUE)
+
     @patch.object(model_catalog, "list_compatible_models")
     def test_refresh_of_an_undeclared_version_reports_unavailable(self, list_models):
         self.setup_refresh_version(declared=False)

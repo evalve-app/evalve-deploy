@@ -291,7 +291,7 @@ Options:
 | `--timeout-seconds N` | Positive integer for `timeout_seconds` of the run spec, not for the build or the checks. With no flag, Kitaru uses its default. |
 | `--tool TOOL` | Capability of the agent version; repeatable, duplicates removed in order. |
 | `--secret NAME` | Kitaru secret to attach; repeatable, duplicates removed in order. |
-| `--discover-openai-models SECRET` | Declare and discover compatible models for the attached OpenAI replay secret. |
+| `--discover-openai-models SECRET` | Declare and discover compatible models for an attached OpenAI replay secret. Requires registration. |
 | `--env NAME=value` | Plain value in the `env` of the run spec, which each Kitaru account can read; repeatable. Empty values are allowed; duplicate names and names also used as secrets are refused. |
 
 Both environment and secret names must avoid the reserved prefixes `EVALVE_`
@@ -365,12 +365,22 @@ under `OPENAI_API_KEY` in Kitaru.
 
 The declaration lives in the registered run spec and contains the binding
 UUID and the replay profile. After registration, the CLI rereads that version
-and its attached secrets, then sends the selected key to the first-party
-OpenAI model-list endpoint. The published catalog contains only the exact
-listed IDs that match the supported profile, plus discovery metadata. A
-restricted key, unavailable endpoint, or ambiguous binding leaves the
-registration successful and reports discovery as unavailable. A successful
-listing with no compatible IDs produces an empty catalog.
+and its attached secrets, then connects directly to `api.openai.com` over
+HTTPS to list models. This request bypasses proxies configured in the CLI
+environment. A restricted key, unavailable endpoint, or ambiguous binding
+leaves registration successful and reports discovery as unavailable.
+
+The pilot accepts these exact IDs when the replay key can list them.
+
+- `gpt-5.4`
+- `gpt-5.4-2026-03-05`
+- `gpt-5.4-mini`
+- `gpt-5.4-mini-2026-03-17`
+
+StudyBot's configured `gpt-4o-mini` is outside the candidate set because OpenAI
+has announced its January 14, 2027 shutdown. The registered run spec supplies
+the baseline model. A successful listing with no compatible IDs produces an
+empty catalog. [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations)
 
 The agent version owner can repeat discovery with their normal Kitaru API key:
 
@@ -379,10 +389,14 @@ evalve models refresh --agent-version UUID
 ```
 
 Use the UUID that `evalve build` prints. Refresh reads the registered
-declaration and works without a new Agent image. Versions registered without a
-declaration are ineligible for refresh. An Evalve backend with the model
-catalog API is required to publish. If publication fails, `refresh` exits
-nonzero. A published empty or unavailable result appears in the output.
+declaration and works without a new Agent image. If cleanup fails after
+registration, the build error prints the refresh command for that version.
+Versions registered without a declaration are ineligible for refresh. Publishing
+requires an Evalve backend with the model catalog API. A newer published
+result, including `unavailable`, replaces the previous catalog. Exit status
+zero means the backend accepted the result. Check the output for `ready`, `empty`, or
+`unavailable` before starting a Loop with model changes. The command exits
+nonzero if it cannot publish a result.
 
 ## Loops on Fargate: rules and limits
 
