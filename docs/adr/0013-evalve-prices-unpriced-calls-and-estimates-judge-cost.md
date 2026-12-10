@@ -1,4 +1,4 @@
-# Evalve prices unpriced calls and makes a Judge cost estimate
+# Evalve prices unpriced calls and meters Judge usage
 
 Status: accepted. Decided 2026-12-07 in a grilling session. Story [sc-696](https://app.shortcut.com/team-4-1/story/696). The epic [08 Draft PR, Loop Optimization, UI](https://app.shortcut.com/team-4-1/epic/675), section "Loop cost", builds it. Changed on 2026-12-07 to match what stories [sc-698](https://app.shortcut.com/team-4-1/story/698) and [sc-699](https://app.shortcut.com/team-4-1/story/699) built in the backend: the daily refresh of the price catalog (point 2), the Judges of an LLM provider (point 5), the model that Preflight keeps for a TypeSafe Judge (point 6), and the charge of an incomplete Run (point 11).
 
@@ -21,17 +21,26 @@ The terms Loop, Run, Judge, Judge cost estimate, Preflight, Coding agent, Evalve
 
 ### Judges
 
+When collecting a Run, Evalve prices provider-reported usage from the evaluator's own model calls.
+The evaluator sends one complete report per task attempt using its Kitaru task credential.
+It includes each call's stable ID, provider, exact model and input and output token counts,
+with any cache reads and writes broken out. It can include the provider call's start time.
+Evalve verifies the task and attempt through stock Kitaru and stores the report in its own
+database. An identical retry succeeds. Collection charges each verified attempt once, even
+when one task writes several verdicts or reports usage and then gets requeued. A report for
+a verified Run task can also contribute spend when that task's verdict is missing or skipped.
+
 5. **Which evaluator is a Judge.** An evaluator is a Judge when one of these is true:
    * the start field `judge_models` lists it;
    * its provider is `typesafe`;
    * its provider is in `PROVIDER_IDS`, such as `openai` or `anthropic`.
 
-   The provider is compared with case and spaces at the two ends ignored. An evaluator with no provider, or with another provider, is not a Judge unless `judge_models` lists it. A start whose `judge_models` names an evaluator that the Loop did not select is refused.
+   The provider is compared with case and spaces at the two ends ignored. During collection, a usage report also identifies the evaluator as a Judge. A start whose `judge_models` names an evaluator that the Loop did not select is refused.
 6. **The model of a Judge.** The backend takes the first of these that gives a model:
    1. `judge_models[<evaluator reference>]`, where the reference is the `name@version` of the evaluator.
    2. `evaluator_params.model`.
    3. For `typesafe`, the newest priced `jev-` model of the provider `typesafe` in the price catalog. Preflight chooses it and keeps it for the whole Loop, so a later refresh of the catalog does not change it. A Loop stored before this kept no model, and uses the newest one each time.
-7. **The cost of one evaluation.** The backend prices the tokens of point 9 with the model of point 6, the provider of the evaluator and the sources of point 2. When the Judge has no model, or the catalog cannot price its model, the start field `judge_estimate_usd` gives the cost of each evaluation. With no `judge_estimate_usd`, the cost is unknown: it counts as $0, and the evaluator reference goes into `judge_cost_unknown`. An evaluator task that writes several results for one session is one evaluation.
+7. **The fallback cost of one evaluation.** When usage is absent or unusable, the backend prices the tokens of point 9 with the model of point 6, the provider of the evaluator and the sources of point 2. When the Judge has no model, or the catalog cannot price its model, the start field `judge_estimate_usd` gives the cost of each evaluation. With no `judge_estimate_usd`, the cost is unknown: it counts as $0, and the evaluator reference goes into `judge_cost_unknown`. An evaluator task that writes several results for one session is one evaluation.
 8. **An unknown Judge cost** gives a warning in the Preflight and in the status. It does not refuse the start. The warning of the Preflight stays until a Run evaluates the Judge, because a refresh of the catalog can price it later.
 
 ### The estimate
@@ -44,8 +53,8 @@ The terms Loop, Run, Judge, Judge cost estimate, Preflight, Coding agent, Evalve
 
 ### Accounting
 
-10. **The cost of a Run** is its recorded cost plus its Judge cost estimate. The recorded cost is the cost from Kitaru plus the calls that the backend priced. The accrued spend of a Loop uses this cost. The estimate of each Run at the Preflight includes a Judge cost estimate for each session of the cohort. A Run stored before this change keeps its recorded cost.
-11. **An incomplete Run** is charged as in ADR 0010 point 24, with the cost of point 10. When no worker claimed an agent task of it, it is charged its Judge cost estimate, not $0.
+10. **The cost of a Run** is its recorded cost plus its Judge cost estimate. The recorded cost includes the cost from Kitaru, recovered model-call costs, and metered Judge cost. The accrued spend of a Loop uses this cost. The estimate of each Run at the Preflight includes a Judge cost estimate for each session of the cohort. The next-Run forecast takes the maximum of the applicable Preflight estimate, previous Run estimates and collected Run costs for the same model in the Loop.
+11. **An incomplete Run** is charged as in ADR 0010 point 24, with the cost of point 10. When no worker claimed an agent task, the charge includes the recorded and estimated Judge costs.
 
 ## Considered options
 
@@ -60,12 +69,10 @@ These are out of scope of this decision:
 
 * Accounting for each session.
 * A dollar estimate before the start.
-* Reading the real cost of a Judge from its provider.
 
 ## Consequences
 
-* The Judge cost estimate is an estimate. Kitaru records no Judge tokens, so the accrued spend can be higher or lower than the real spend.
-* A hand-written Judge with no provider, or with a provider that is not in `PROVIDER_IDS`, is counted only when the coding agent names its model in `judge_models`, or gives `judge_estimate_usd`.
+* The dashboard and MCP distinguish metered Judge cost from the fallback estimate. A custom Judge can opt in by reporting its provider usage.
 * A model that is in neither the override table nor the catalog keeps the old charge.
 * Prices can change while a Loop runs, when the catalog is refreshed. The model of a TypeSafe Judge does not change.
 * The backend makes a network call to the source of the genai-prices catalog at its start and once a day.

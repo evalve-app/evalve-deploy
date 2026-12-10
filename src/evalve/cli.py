@@ -20,13 +20,13 @@ from evalve.readiness import wait_for_backend, wait_for_dashboard, wait_for_kita
 # Bump this to the digest of each evalve-backend release. Deployments that
 DEFAULT_BACKEND_IMAGE = (
     "ghcr.io/evalve-app/evalve-backend@sha256:"
-    "15d219cfc11e1785a187e3ee42ee1813a0e02f70d9d03a46a27fccc89b4f241a"  # v0.10.0
+    "dd66796e754853fd2970ca392b4492c76a1c64080711c76e9509da5b169c4cac"  # v0.11.0
 )
 # Bump both to a new evalve-ui release. Its Release workflow summary prints them.
 DEFAULT_DASHBOARD_URL = (
-    "https://github.com/evalve-app/evalve-ui/releases/download/v0.6.0/dashboard.tgz"
+    "https://github.com/evalve-app/evalve-ui/releases/download/v0.7.0/dashboard.tgz"
 )
-DEFAULT_DASHBOARD_SHA256 = "5277d387fc090d8e8d56a918e49ccd77e84eebb20d6c4e1a16a8e3f8f47c2650"
+DEFAULT_DASHBOARD_SHA256 = "bcbb24c4039ab910bb065f49a08722e9220bc67696e2ab8c32716dd467b2ac60"
 
 
 def monthly_estimate(value: str) -> Decimal:

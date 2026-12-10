@@ -82,7 +82,7 @@ An evaluator that asks an LLM for its verdict.
 _Avoid_: LLM evaluator, grader
 
 **Judge cost estimate**:
-The cost that a Loop counts for the evaluations of its Judges. Kitaru records no cost for them, so it is an estimate from the size of each session.
+The fallback cost that a Loop counts for a Judge evaluation without usable metered usage.
 _Avoid_: evaluation cost, eval spend
 
 **Confirmation**:
@@ -90,8 +90,8 @@ The second set of Runs that an Experiment gets after it reached the target.
 _Avoid_: validation, re-run
 
 **Base**:
-The Experiment on which a new Experiment makes its one change.
-_Avoid_: parent, baseline (the Control Experiment is the base only when no Experiment did better), base SHA (the commit at which the branch of a Loop starts is the start SHA)
+An Experiment with completed qualification Runs whose prompt and model the next proposal builds on. Control is eligible.
+_Avoid_: parent, baseline, base SHA (the commit at which the branch of a Loop starts is the start SHA)
 
 **Winner**:
 The Experiment that passed.

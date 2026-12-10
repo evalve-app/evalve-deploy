@@ -500,6 +500,26 @@ Both are pinned in `src/evalve/cli.py`, so an upgrade is a pull request:
 
 `uv tool install` copies the code, so the pins update only when you reinstall. Every Operator reinstalls after each pull, because an older install that runs `up` puts the older version back.
 
+### Verify a release with Judge metering
+
+Before tagging the release, use the stock Kitaru server and worker paired by the deployment.
+Run a small Loop with a test Judge that reports known provider token counts. The Supervisor
+passes `EVALVE_BACKEND_URL` to the worker, and Kitaru supplies the evaluator's task credential.
+Any evaluator that implements the reporting contract can run this check.
+
+1. Return a Kitaru verdict after submitting a complete usage report. Confirm that Evalve
+   collects that verdict and that the Run's `judge_recorded_usd` matches the known cost.
+2. Have the same task attempt resend the identical report before returning its verdict.
+   Confirm both requests succeed and Evalve charges the report once.
+3. Run the same Judge without reporting usage. Check that the verdict still appears and that
+   the Run uses `judge_estimate_usd`. The next-Run forecast uses the largest applicable estimate
+   or collected Run cost.
+
+Once the published backend digest and dashboard bundle URL and SHA-256 are available,
+pin them in `src/evalve/cli.py` and follow the upgrade steps above. On the upgraded stack, run
+a fresh Loop and check that the dashboard shows the backend-selected Run, the chosen Base
+on a proposed Experiment, and the recorded and estimated Judge spend.
+
 ### The upgrade to backend 0.6.0
 
 Backend 0.6.0 has the Loop rules of ADR 0010. It does not convert a Loop of the earlier rules. A plain `evalve up` on a deployment from before 0.6.0 keeps the RDS database. Then the backend stops before it serves requests: its migration 6 refuses a stored Loop with the outcome `max_runs`, or with `completed` and `stopped_idle`. Kitaru continues to run, and `up` ends with an error that points to `journalctl -u evalve-backend`.
