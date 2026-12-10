@@ -500,6 +500,23 @@ Both are pinned in `src/evalve/cli.py`, so an upgrade is a pull request:
 
 `uv tool install` copies the code, so the pins update only when you reinstall. Every Operator reinstalls after each pull, because an older install that runs `up` puts the older version back.
 
+### Verify a release with Judge metering
+
+Use the stock Kitaru server and worker paired by the deployment. Register the metered
+Scope Handling evaluator as a new version and select it in a fresh Loop. The Supervisor
+passes `EVALVE_BACKEND_URL` to the worker. The evaluator uses that URL and the Kitaru
+task credential to report usage to Evalve.
+
+1. Complete a Run and compare `judge_recorded_usd` with the price of the provider-reported
+   token counts. Confirm the verdict appears in Kitaru and is reflected in the Run.
+2. Repeat an identical usage report using the same evaluator task and call ID. Verify the
+   report succeeds and the Run accounts for the call once.
+3. Collect a Run with an unmetered Judge and verify its cost appears under `judge_estimate_usd`.
+   Check that the forecast still uses the largest applicable estimate or collected Run cost.
+
+Publish and pin the backend and dashboard builds using the release workflow above after
+the stock Kitaru check passes.
+
 ### The upgrade to backend 0.6.0
 
 Backend 0.6.0 has the Loop rules of ADR 0010. It does not convert a Loop of the earlier rules. A plain `evalve up` on a deployment from before 0.6.0 keeps the RDS database. Then the backend stops before it serves requests: its migration 6 refuses a stored Loop with the outcome `max_runs`, or with `completed` and `stopped_idle`. Kitaru continues to run, and `up` ends with an error that points to `journalctl -u evalve-backend`.

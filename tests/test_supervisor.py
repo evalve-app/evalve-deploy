@@ -454,6 +454,7 @@ class WorkerTest(SupervisorCase):
         directory = os.path.join(self.replays, "a")
         env = record["env"]
         expected = {
+            "EVALVE_BACKEND_URL": self.backend.url,
             "KITARU_API_URL": "https://kitaru.example.com",
             "KITARU_WORKER_ID": "worker-a",
             "KITARU_API_TOKEN": "token-of-a",
