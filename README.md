@@ -609,7 +609,7 @@ aws rds wait db-snapshot-available --profile evalve --region <region> --db-snaps
 echo "$SNAP"
 ```
 
-Keep the name. It has the form of a snapshot ID of `evalve down`, which `up --restore` needs. The snapshot holds the database of Kitaru and the database of the backend. It costs storage until you delete it.
+Keep this snapshot ID. It has the form of a snapshot ID of `evalve down`, which `up --restore` needs. The snapshot holds the database of Kitaru and the database of the backend. It costs storage until you delete it.
 
 ### Deploy, check, and return to the release
 
@@ -633,23 +633,32 @@ The backend never applies a migration number twice. When a branch applied migrat
 
 ### Restore the snapshot
 
-Restore when the branch damaged rows, or when the release image does not work with a migration of the branch. A restore gives a new Elastic IP and a new hostname, and you lose the Kitaru data written after the snapshot.
+Restore when the branch damaged rows, or when the release image does not work with a migration of the branch. A restore gives a new Elastic IP and a new hostname, and you lose all data that Kitaru and the backend wrote after the snapshot.
 
 `up --restore` needs the restore metadata of a snapshot, and only `down` writes that metadata. So take the deployment down, and copy the metadata of its snapshot for yours:
 
-1. Run `evalve down`. It prints the ID of a second snapshot. Call it `DOWN`.
-2. Write the metadata of your snapshot:
+1. Run `evalve down`. It prints the ID of a second snapshot.
+2. Write the metadata of your snapshot. Set `DOWN_SNAP` to the snapshot ID that `down` printed:
 
    ```sh
    BUCKET=evalve-state-<account>-<region>
-   VERSION=$(aws rds describe-db-snapshots --profile evalve --region <region> \
-     --db-snapshot-identifier "$SNAP" --query 'DBSnapshots[0].EngineVersion' --output text)
-   aws s3 cp --profile evalve --region <region> "s3://$BUCKET/evalve/snapshots/$DOWN.json" - \
-     | jq --arg id "$SNAP" --arg version "$VERSION" \
-       '.snapshot_id = $id | .configuration.database_engine_version = $version' > "$SNAP.json"
-   aws s3api put-object --profile evalve --region <region> --bucket "$BUCKET" \
-     --key "evalve/snapshots/$SNAP.json" --body "$SNAP.json" \
-     --server-side-encryption AES256 --if-none-match '*'
+   DOWN_SNAP=<snapshot ID of down>
+   ENGINE_VERSION=$(aws rds describe-db-snapshots --profile evalve --region <region> \
+     --db-snapshot-identifier "${SNAP:?SNAP is empty}" --query 'DBSnapshots[0].EngineVersion' --output text)
+   aws s3 cp --profile evalve --region <region> \
+     "s3://$BUCKET/evalve/snapshots/${DOWN_SNAP:?DOWN_SNAP is empty}.json" down.json \
+     && jq --arg id "$SNAP" --arg version "${ENGINE_VERSION:?ENGINE_VERSION is empty}" \
+       '.snapshot_id = $id | .configuration.database_engine_version = $version' down.json > "$SNAP.json" \
+     && aws s3api put-object --profile evalve --region <region> --bucket "$BUCKET" \
+       --key "evalve/snapshots/$SNAP.json" --body "$SNAP.json" \
+       --server-side-encryption AES256 --if-none-match '*'
+   ```
+
+   Each command runs only when the command before it worked, so a failed download uploads nothing. The upload refuses to replace a file. If you uploaded a wrong file, delete the file of your snapshot and run the commands again. Do not delete the file of `DOWN_SNAP`:
+
+   ```sh
+   aws s3api delete-object --profile evalve --region <region> --bucket "$BUCKET" \
+     --key "evalve/snapshots/${SNAP:?SNAP is empty}.json"
    ```
 
 3. Restore, with the release image:
@@ -658,9 +667,9 @@ Restore when the branch damaged rows, or when the release image does not work wi
    evalve up --restore "$SNAP" --backend-image default
    ```
 
-   The metadata holds the pin of the branch image. Without `--backend-image default`, the restore deploys that image again, and it applies its migration again.
+   If the image of the branch was pinned when you ran `down`, the metadata holds that pin. Without `--backend-image default`, the restore then deploys that image again, and it applies its migration again.
 
-If the metadata is wrong, `up --restore` stops before it creates anything. `evalve up --restore "$DOWN"` stays valid: it restores the database as it was at `down`.
+If the metadata is wrong, `up --restore` stops before it creates anything. `evalve up --restore "$DOWN_SNAP"` stays valid: it restores the database as it was at `down`.
 
 This procedure was not run on a deployment. It follows the checks of `src/evalve/backup.py`.
 
@@ -677,7 +686,7 @@ git diff origin/main
 ```
 
 - **Rebase first.** A branch from before a pin change puts the older dashboard and the older backend back.
-- **`up` shows no Terraform plan.** It applies directly after the "Apply Evalve" question, so the `git diff` is your review. Answer `N` to stop with no change.
+- **`up` prints the Terraform plan only after the "Apply Evalve" question.** It applies that plan with no second question, so the `git diff` is your review. Answer `N` to stop with no change.
 - **A change to `infra/bootstrap.sh.tftpl` or `infra/refresh.py` replaces EC2.** The return to the release replaces it again.
 - **Do not test a new Terraform or provider version on the deployment.** The installed CLI can refuse the changed state.
 
@@ -687,13 +696,13 @@ To return to the release, run `evalve up` with the installed CLI.
 
 ### The dashboard from a branch
 
-The dev server of `evalve-ui` sends each request to the deployment, so nothing is installed on the server:
+The dev server of `evalve-ui` sends its requests to the deployment that `KITARU_URL` names, so nothing is installed on the server:
 
 ```sh
 KITARU_URL=https://<hostname> npm run dev
 ```
 
-Set `KITARU_URL`: the default host in `vite.config.ts` does not answer. Each write in the page changes the data of the deployment.
+Set `KITARU_URL`: the default host in `vite.config.ts` does not answer. Leave `EVALVE_URL` unset, also in a `.env` file: when it is set, the dev server sends the `/evalve` requests there. Each write in the page changes the data of the deployment.
 
 This does not test what Caddy does, the install of the bundle by `up`, or the page that the Teammates load. When the page needs a backend of a branch, deploy that image first.
 
