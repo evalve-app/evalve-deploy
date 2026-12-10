@@ -614,12 +614,12 @@ Keep the name. It has the form of a snapshot ID of `evalve down`, which `up --re
 ### Deploy, check, and return to the release
 
 ```sh
-evalve up --backend-image "$IMAGE"
+evalve up --backend-image "${IMAGE:?IMAGE is empty}"
 curl -s https://<hostname>/evalve/health
 evalve up --backend-image default
 ```
 
-Before you answer the "Apply Evalve" question, check that `up` prints your image with "(pinned)". After `up`, `image` in the health reply is your image. Only the backend container restarts.
+An empty `--backend-image` removes the backend, so the first command stops when `IMAGE` is empty. Before you answer the "Apply Evalve" question, check that `up` prints your image with "(pinned)". After `up`, `image` in the health reply is your image. Only the backend container restarts.
 
 The pin stays in S3 state. Each later `up`, from any install, deploys the image of the branch again until you run `evalve up --backend-image default`.
 
@@ -666,12 +666,13 @@ This procedure was not run on a deployment. It follows the checks of `src/evalve
 
 ### The CLI and Terraform from a branch
 
-The checkout has an editable install, so `.venv/bin/evalve` runs the working tree:
+`uv sync` makes an editable install in `.venv` of the checkout, so `.venv/bin/evalve` runs the working tree:
 
 ```sh
 git fetch && git rebase origin/main
+uv sync
 scripts/check.sh
-git diff origin/main -- infra/ src/evalve/power.py
+git diff origin/main
 .venv/bin/evalve up
 ```
 
@@ -682,7 +683,7 @@ git diff origin/main -- infra/ src/evalve/power.py
 
 To return to the release, run `evalve up` with the installed CLI.
 
-`evalve build` copies the Supervisor of the CLI that runs it. `.venv/bin/evalve build` in an agent repository gives an agent image with the Supervisor of the branch. That agent image and its agent version stay on the deployment.
+`evalve build` copies the Supervisor of the CLI that runs it. `<checkout>/.venv/bin/evalve build` in an agent repository, with the full path of the checkout, gives an agent image with the Supervisor of the branch. That agent image and its agent version stay on the deployment.
 
 ### The dashboard from a branch
 
