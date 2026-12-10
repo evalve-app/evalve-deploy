@@ -41,7 +41,7 @@ The terms Loop, Experiment, Control Experiment, Run, Replay, Verdict, N/A, Appli
 
 ### What an Experiment changes
 
-16. **The base.** Each new Experiment is one change on the base. The base is the best Experiment so far by point 27, or the Control Experiment when there is none. The backend names the base. This replaces "changes do not accumulate".
+16. **The base.** Each new Experiment is one change on the base. The coding agent chooses the base from any earlier Experiment in the same Loop that has completed its qualification Runs, including the Control Experiment. The coding agent gives its rationale, and the backend validates the choice and records the base and rationale. This replaces "changes do not accumulate".
 17. **A prompt and a model.** An Experiment is a prompt and a model, and one of the two is different from the base. A model change runs with the prompt of the base. There is no order between the two kinds of change. The coding agent sends one change, a prompt or a model. The backend builds the override of the Experiment from the base and that change, so one override can hold a prompt and a model together. A Loop changes nothing else: no model parameters and no code.
 18. **Which kinds a Loop allows.** The Teammate says before the start whether the prompt, the model or both can change (`allowed_changes`). It is fixed for the Loop.
 19. **One change, one Experiment at a time.** The backend refuses a change that an earlier Experiment of the Loop used. It ignores spaces at the two ends of a prompt when it compares. The check compares the prompt and the model as a pair: a prompt that an earlier Experiment used with a different model is a new change. The backend also refuses a pair that is equal to the Control Experiment.
