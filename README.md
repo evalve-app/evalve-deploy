@@ -509,8 +509,8 @@ task credential to report usage to Evalve.
 
 1. Complete a Run and compare `judge_recorded_usd` with the price of the provider-reported
    token counts. Confirm the verdict appears in Kitaru and is reflected in the Run.
-2. Repeat an identical usage report using the same evaluator task and call ID. Verify the
-   report succeeds and the Run accounts for the call once.
+2. Repeat the complete usage report with the credential for the same evaluator task attempt.
+   Verify the report succeeds and the Run accounts for its provider calls once.
 3. Collect a Run with an unmetered Judge and verify its cost appears under `judge_estimate_usd`.
    Check that the forecast still uses the largest applicable estimate or collected Run cost.
 
