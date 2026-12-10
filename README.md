@@ -69,6 +69,8 @@ To test another image, pin it:
 evalve up --backend-image ghcr.io/evalve-app/evalve-backend@sha256:<digest>
 ```
 
+To build the image of a branch and test it with no release, see [Test unreleased changes on the deployment](#test-unreleased-changes-on-the-deployment).
+
 `up` saves the image and whether you pinned it in S3 state. A pinned image stays until you run `evalve up --backend-image default`. Pass `--backend-image ""` to remove the backend. A plain `up` never turns on a backend that is off.
 
 Caddy sends `https://<hostname>/evalve/*` to the backend. `start` waits until `/evalve/health` reports a working database and the pinned image. `up` checks it after it installs the dashboard. If the backend doesn't come up, `up` ends with an error that points to `journalctl -u evalve-backend`, and Kitaru and the dashboard keep running. Fix the cause and run `up` again. A new image restarts only the backend container. Turning the backend on or off replaces EC2, and `up` installs the dashboard on the new server. The dashboard address also sends `/evalve/*` to the backend, so the dashboard can call it.
@@ -563,6 +565,147 @@ evalve up --restore <snapshot-id>
 The agent image repository, its images, and ECS task definitions also remain after `down`. The images continue to incur storage charges. Only the Operator deletes the repository, images, or task definitions using an AWS login. A restore needs the original images. A Loop restored from a snapshot fails if its image has been deleted.
 
 If teardown is interrupted, rerun `down` to use the same snapshot. If restoration is interrupted, rerun `up --restore` with the same snapshot ID and options. While either operation is pending, Evalve blocks other lifecycle commands. Restore starts at a new `sslip.io` URL with the dashboard at `dashboard.<new hostname>`, and reuses the saved Kitaru credentials. Update your agents' URLs after restoring, or point your custom domain at the new Elastic IP and switch it again.
+
+## Test unreleased changes on the deployment
+
+An Operator can test a change on the deployment before a release. Each part of Evalve has its own way:
+
+| Part | How to test a branch | What changes on the deployment |
+|---|---|---|
+| Evalve backend | Build an image of the branch and pin it | The backend container, for each Teammate |
+| CLI and Terraform | Run `up` from the checkout | What the branch changes |
+| Evalve dashboard | Run the dev server of `evalve-ui` against the deployment | Nothing |
+| Evalve MCP | Install it from a commit | Nothing |
+
+The deployment is shared. A backend of a branch serves each Teammate until you return to the release, and it runs with the instance role of the server (ADR 0005). Test with no Loop running, and tell the Teammates.
+
+### An image of a backend branch
+
+Push the branch of `evalve-backend` and wait for its Check workflow. Then run the Publish image workflow on the branch, in the checkout of `evalve-backend`:
+
+```sh
+SHA=$(git rev-parse HEAD)
+gh workflow run publish.yml --ref "$(git branch --show-current)"
+sleep 5
+RUN=$(gh run list --workflow publish.yml --event workflow_dispatch --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch "$RUN" --exit-status
+IMAGE=$(gh run view "$RUN" --log | grep -o 'ghcr.io/evalve-app/evalve-backend@sha256:[a-f0-9]\{64\}' | head -1)
+echo "$IMAGE"
+```
+
+The workflow pushes the image with the tag `dev-<commit sha>` and makes no release. `IMAGE` is its pinned reference. The image is public, like the image of a release.
+
+Do not change the version of the backend in the branch. The dashboard and the Evalve MCP build the install command of the Evalve MCP from that version, and a version with no `v*` tag gives a command that fails.
+
+### Take a snapshot first
+
+Take a snapshot when the branch changes `src/evalve_backend/migrations.py` or `src/evalve_backend/setup_database.py`. A migration has no way back, and `setup-database` runs with the master login before each backend start.
+
+```sh
+SNAP="evalve-$(date -u +%Y%m%d%H%M%S)-$(openssl rand -hex 6)"
+aws rds create-db-snapshot --profile evalve --region <region> --db-instance-identifier evalve \
+  --db-snapshot-identifier "$SNAP" --tags Key=ManagedBy,Value=evalve
+aws rds wait db-snapshot-available --profile evalve --region <region> --db-snapshot-identifier "$SNAP"
+echo "$SNAP"
+```
+
+Keep the name. It has the form of a snapshot ID of `evalve down`, which `up --restore` needs. The snapshot holds the database of Kitaru and the database of the backend. It costs storage until you delete it.
+
+### Deploy, check, and return to the release
+
+```sh
+evalve up --backend-image "$IMAGE"
+curl -s https://<hostname>/evalve/health
+evalve up --backend-image default
+```
+
+Before you answer the "Apply Evalve" question, check that `up` prints your image with "(pinned)". After `up`, `image` in the health reply is your image. Only the backend container restarts.
+
+The pin stays in S3 state. Each later `up`, from any install, deploys the image of the branch again until you run `evalve up --backend-image default`.
+
+The return to the release does not undo:
+
+- a migration that the branch applied;
+- rows that the code of the branch wrote, in the database of the backend or of Kitaru;
+- what `setup-database` of the branch changed.
+
+The backend never applies a migration number twice. When a branch applied migration 16 on the deployment, the release must have the same SQL as migration 16. Put a correction in the next number.
+
+### Restore the snapshot
+
+Restore when the branch damaged rows, or when the release image does not work with a migration of the branch. A restore gives a new Elastic IP and a new hostname, and you lose the Kitaru data written after the snapshot.
+
+`up --restore` needs the restore metadata of a snapshot, and only `down` writes that metadata. So take the deployment down, and copy the metadata of its snapshot for yours:
+
+1. Run `evalve down`. It prints the ID of a second snapshot. Call it `DOWN`.
+2. Write the metadata of your snapshot:
+
+   ```sh
+   BUCKET=evalve-state-<account>-<region>
+   VERSION=$(aws rds describe-db-snapshots --profile evalve --region <region> \
+     --db-snapshot-identifier "$SNAP" --query 'DBSnapshots[0].EngineVersion' --output text)
+   aws s3 cp --profile evalve --region <region> "s3://$BUCKET/evalve/snapshots/$DOWN.json" - \
+     | jq --arg id "$SNAP" --arg version "$VERSION" \
+       '.snapshot_id = $id | .configuration.database_engine_version = $version' > "$SNAP.json"
+   aws s3api put-object --profile evalve --region <region> --bucket "$BUCKET" \
+     --key "evalve/snapshots/$SNAP.json" --body "$SNAP.json" \
+     --server-side-encryption AES256 --if-none-match '*'
+   ```
+
+3. Restore, with the release image:
+
+   ```sh
+   evalve up --restore "$SNAP" --backend-image default
+   ```
+
+   The metadata holds the pin of the branch image. Without `--backend-image default`, the restore deploys that image again, and it applies its migration again.
+
+If the metadata is wrong, `up --restore` stops before it creates anything. `evalve up --restore "$DOWN"` stays valid: it restores the database as it was at `down`.
+
+This procedure was not run on a deployment. It follows the checks of `src/evalve/backup.py`.
+
+### The CLI and Terraform from a branch
+
+The checkout has an editable install, so `.venv/bin/evalve` runs the working tree:
+
+```sh
+git fetch && git rebase origin/main
+scripts/check.sh
+git diff origin/main -- infra/ src/evalve/power.py
+.venv/bin/evalve up
+```
+
+- **Rebase first.** A branch from before a pin change puts the older dashboard and the older backend back.
+- **`up` shows no Terraform plan.** It applies directly after the "Apply Evalve" question, so the `git diff` is your review. Answer `N` to stop with no change.
+- **A change to `infra/bootstrap.sh.tftpl` or `infra/refresh.py` replaces EC2.** The return to the release replaces it again.
+- **Do not test a new Terraform or provider version on the deployment.** The installed CLI can refuse the changed state.
+
+To return to the release, run `evalve up` with the installed CLI.
+
+`evalve build` copies the Supervisor of the CLI that runs it. `.venv/bin/evalve build` in an agent repository gives an agent image with the Supervisor of the branch. That agent image and its agent version stay on the deployment.
+
+### The dashboard from a branch
+
+The dev server of `evalve-ui` sends each request to the deployment, so nothing is installed on the server:
+
+```sh
+KITARU_URL=https://<hostname> npm run dev
+```
+
+Set `KITARU_URL`: the default host in `vite.config.ts` does not answer. Each write in the page changes the data of the deployment.
+
+This does not test what Caddy does, the install of the bundle by `up`, or the page that the Teammates load. When the page needs a backend of a branch, deploy that image first.
+
+### The Evalve MCP from a branch
+
+In an agent repository for tests, add the package from a commit, not from a tag:
+
+```sh
+uv add "evalve-mcp @ git+https://github.com/evalve-app/evalve-backend@<commit sha>#subdirectory=evalve-mcp"
+uv run evalve-mcp setup --server https://<hostname>/evalve
+```
+
+The package installs the CLI at the commit in `evalve-mcp/pyproject.toml`, not at your checkout of `evalve-deploy`. The Evalve MCP warns only when its major or minor version differs from the backend, so it gives no warning for a branch with the version of the release.
 
 ## Local checks
 
