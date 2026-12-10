@@ -22,12 +22,13 @@ The terms Loop, Run, Judge, Judge cost estimate, Preflight, Coding agent, Evalve
 ### Judges
 
 When collecting a Run, Evalve prices provider-reported usage from the evaluator's own model calls.
-The evaluator submits one complete report with its Kitaru task credential before returning a
-verdict. It includes the stable call ID, provider, exact model, and input, cached input and
-output token counts for each provider call. Evalve verifies the task and attempt with stock
-Kitaru and stores the complete report in the Evalve database. Identical report retries
-return success. Evalve prices the report for the attempt that produced the verdict once,
-even when the task writes several named results.
+The evaluator sends one complete report per task attempt using its Kitaru task credential.
+It includes each call's stable ID, provider, exact model and input and output token counts,
+with any cache reads and writes broken out. It can include the provider call's start time.
+Evalve verifies the task and attempt through stock Kitaru and stores the report in its own
+database. An identical retry succeeds. Collection charges each verified attempt once, even
+when one task writes several verdicts or reports usage and then gets requeued. A report for
+a verified Run task can also contribute spend when that task's verdict is missing or skipped.
 
 5. **Which evaluator is a Judge.** An evaluator is a Judge when one of these is true:
    * the start field `judge_models` lists it;
