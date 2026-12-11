@@ -574,24 +574,37 @@ An Operator can test a change on the deployment before a release. Each part of E
 |---|---|---|
 | Evalve backend | Build an image of the branch and pin it | The backend container, for each Teammate |
 | CLI and Terraform | Run `up` from the checkout | What the branch changes |
-| Evalve dashboard | Run the dev server of `evalve-ui` against the deployment | Nothing |
-| Evalve MCP | Install it from a commit | Nothing |
+| Evalve dashboard | Run the dev server of `evalve-ui` against the deployment | Nothing is installed. Each write in the page changes its data |
+| Evalve MCP | Install it from a commit | Nothing is installed. Each tool call acts on it |
 
 The deployment is shared. A backend of a branch serves each Teammate until you return to the release, and it runs with the instance role of the server (ADR 0005). Test with no Loop running, and tell the Teammates.
 
 ### An image of a backend branch
 
-Push the branch of `evalve-backend` and wait for its Check workflow. Then run the Publish image workflow on the branch, in the checkout of `evalve-backend`:
+Push the branch of `evalve-backend` and wait for its Check workflow. The run uses the `.github/workflows/publish.yml` of the branch, not of `main`. If that file does not contain `dev-`, the branch is too old: rebase it on `main` first. Without that, the workflow uses the name of the branch as the tag, and a name with a `/` fails the build.
+
+Then run the Publish image workflow on the branch, in the checkout of `evalve-backend`:
 
 ```sh
 SHA=$(git rev-parse HEAD)
+newest_run() {
+  gh run list --workflow publish.yml --event workflow_dispatch --commit "$SHA" \
+    --limit 1 --json databaseId --jq '.[0].databaseId // empty'
+}
+LAST=$(newest_run)
 gh workflow run publish.yml --ref "$(git branch --show-current)"
-sleep 5
-RUN=$(gh run list --workflow publish.yml --event workflow_dispatch --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
-gh run watch "$RUN" --exit-status
+RUN=
+for attempt in $(seq 12); do
+  sleep 5
+  NEW=$(newest_run)
+  if [ -n "$NEW" ] && [ "$NEW" != "$LAST" ]; then RUN=$NEW; break; fi
+done
+gh run watch "${RUN:?The run did not start}" --exit-status
 IMAGE=$(gh run view "$RUN" --log | grep -o 'ghcr.io/evalve-app/evalve-backend@sha256:[a-f0-9]\{64\}' | head -1)
 echo "$IMAGE"
 ```
+
+`LAST` is the newest run of the commit from before your dispatch. The loop waits up to one minute for a newer run, so it never takes an earlier run of the same commit for the new one.
 
 The workflow pushes the image with the tag `dev-<commit sha>` and makes no release. `IMAGE` is its pinned reference. The image is public, like the image of a release.
 
@@ -600,6 +613,8 @@ Do not change the version of the backend in the branch. The dashboard and the Ev
 ### Take a snapshot first
 
 Take a snapshot when the branch changes `src/evalve_backend/migrations.py` or `src/evalve_backend/setup_database.py`. A migration has no way back, and `setup-database` runs with the master login before each backend start.
+
+For any other branch, the snapshot is your choice. Without it, you cannot return to the data from before the test when the code of the branch writes wrong rows.
 
 ```sh
 SNAP="evalve-$(date -u +%Y%m%d%H%M%S)-$(openssl rand -hex 6)"
@@ -629,11 +644,11 @@ The return to the release does not undo:
 - rows that the code of the branch wrote, in the database of the backend or of Kitaru;
 - what `setup-database` of the branch changed.
 
-The backend never applies a migration number twice. When a branch applied migration 16 on the deployment, the release must have the same SQL as migration 16. Put a correction in the next number.
+The backend never applies a migration number twice, and it does not compare the SQL. It skips each number that the database has, with no error. When a branch applied migration 16 on the deployment, each later image must have the same SQL as migration 16: the release, a second branch, and the same branch after a change. An image with a different migration 16 starts on the schema of the first one. It fails later, when it needs a table or a column that is not there. Before you deploy such an image, restore the snapshot. In the branch, put a correction in the next number.
 
 ### Restore the snapshot
 
-Restore when the branch damaged rows, or when the release image does not work with a migration of the branch. A restore gives a new Elastic IP and a new hostname, and you lose all data that Kitaru and the backend wrote after the snapshot.
+Restore when the branch damaged rows, or when the next image does not work with a migration that the branch applied. The next image is the release or a second branch. A restore needs the snapshot of [Take a snapshot first](#take-a-snapshot-first). A restore gives a new Elastic IP and a new hostname, and you lose all data that Kitaru and the backend wrote after the snapshot.
 
 `up --restore` needs the restore metadata of a snapshot, and only `down` writes that metadata. So take the deployment down, and copy the metadata of its snapshot for yours:
 
@@ -664,12 +679,16 @@ Restore when the branch damaged rows, or when the release image does not work wi
 3. Restore, with the release image:
 
    ```sh
-   evalve up --restore "$SNAP" --backend-image default
+   evalve up --restore "${SNAP:?SNAP is empty}" --backend-image default
    ```
 
    If the image of the branch was pinned when you ran `down`, the metadata holds that pin. Without `--backend-image default`, the restore then deploys that image again, and it applies its migration again.
 
-If the metadata is wrong, `up --restore` stops before it creates anything. `evalve up --restore "$DOWN_SNAP"` stays valid: it restores the database as it was at `down`.
+An empty `--restore` gives an `up` with no restore, so the command stops when `SNAP` is empty.
+
+If the metadata is wrong, `up --restore` stops before the "Apply Evalve" question, with nothing created. Then `evalve up --restore "$DOWN_SNAP"` is still valid: it restores the database as it was at `down`.
+
+After the Terraform apply of a restore starts, Evalve accepts only the snapshot of that restore, until the restore ends. If the restore fails then, fix the cause and run the same command again. Evalve refuses `evalve down` and the restore of another snapshot, also of `DOWN_SNAP`.
 
 This procedure was not run on a deployment. It follows the checks of `src/evalve/backup.py`.
 
@@ -681,12 +700,14 @@ This procedure was not run on a deployment. It follows the checks of `src/evalve
 git fetch && git rebase origin/main
 uv sync
 scripts/check.sh
+git status --short
 git diff origin/main
 .venv/bin/evalve up
 ```
 
 - **Rebase first.** A branch from before a pin change puts the older dashboard and the older backend back.
 - **`up` prints the Terraform plan only after the "Apply Evalve" question.** It applies that plan with no second question, so the `git diff` is your review. Answer `N` to stop with no change.
+- **The `git diff` does not show an untracked file.** `up` runs the working tree, and it applies each Terraform file of `infra/`, tracked or not. Read each file that `git status --short` marks with `??`, or commit first.
 - **A change to `infra/bootstrap.sh.tftpl` or `infra/refresh.py` replaces EC2.** The return to the release replaces it again.
 - **Do not test a new Terraform or provider version on the deployment.** The installed CLI can refuse the changed state.
 
@@ -716,6 +737,8 @@ uv run evalve-mcp setup --server https://<hostname>/evalve
 ```
 
 The package installs the CLI at the commit in `evalve-mcp/pyproject.toml`, not at your checkout of `evalve-deploy`. The Evalve MCP warns only when its major or minor version differs from the backend, so it gives no warning for a branch with the version of the release.
+
+Nothing is installed on the server, but each tool of the Evalve MCP acts on the deployment that `--server` names. `evalve_loop_start` starts a real Loop, which runs Fargate tasks and costs money. `evalve_agent_build` pushes an agent image and registers an agent version, and both stay on the deployment.
 
 ## Local checks
 
