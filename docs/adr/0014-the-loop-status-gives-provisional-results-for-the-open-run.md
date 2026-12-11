@@ -27,11 +27,12 @@ The terms Loop, Experiment, Control Experiment, Run, Replay, N/A, Incomplete, Pr
 ### Rules
 
 8. **When the backend reads Kitaru.** Only on a status call of the Loop owner, with the lock of the Loop, when the open Run is not terminal in Kitaru. It uses the existing `executor.fetch_results`.
-9. **Which session has a Provisional result.** A session is in `provisional` only when its Replay is `completed` and each selected evaluator has a result for it. A missing result is not an N/A: the session stays out, and its square stays pending.
+9. **Which session has a Provisional result.** A session is in `provisional` only when the collect of the Run would score it with what Kitaru has at the read. That is when the session has one Replay, the Replay is `completed`, the session that the Replay recorded in Kitaru is `completed` and has no error, and each selected evaluator has a result for it. A missing result is not an N/A: the session stays out, and its square stays pending.
 10. **N/A and a result that does not count.** The rules are the rules that apply when a Run is collected.
 11. **Provisional results decide nothing.** They change no mean, no group, no Experiment state, no spend, no budget check and no `next`. No cost fill-in and no `worker_id` check run for them.
 12. **A Kitaru error** during this read does not fail the status call. The stored value stays.
 13. **A collected Run has none.** `collect_run` sets `provisional` to NULL in the same UPDATE that writes the result. `provisional` is null when `result` is not null.
+14. **An ended Loop has none.** A Loop can end while a Run is open, for example on a cancel, and that Run is never collected. `transition` sets `provisional` to NULL for each Run of the Loop, in the transaction that ends the Loop.
 
 ### Names
 
@@ -50,7 +51,7 @@ The story [sc-728](https://app.shortcut.com/team-4-1/story/728) measured on 2026
 * **The sessions of a Run get their evaluations together.** Between the first session that had both evaluations and the last one were 10.0 s, 7.1 s and 9.6 s. A Run lasted 74 s to 109 s, and each session got its second evaluation in the last 10 seconds of the Run. The first evaluation of each session is spread wider: 30.9 s, 15.3 s and 24.8 s. That does not change a square, because a square fills for each session (point 1).
 * **The three list calls of `executor.fetch_results` took 0.69 s at most.**
 
-The check had two limits: 30 seconds or more between the first session that had both evaluations and the last one, and 2 seconds or less for the three list calls. Below the first limit, the stories after the check were not to be built without a new decision. The result was below the first limit. On 2026-12-10 we decided to build the feature as designed, with no change to a decision or a rule of this ADR. The result is within the second limit, so the check gives no reason for a limit on the rate of the read.
+The check had two limits: 30 seconds or more between the first session that had both evaluations and the last one, and 2 seconds or less for the three list calls. Below the first limit, the stories after the check were not to be built without a new decision. The result was below the first limit. On 2026-12-10 we decided to build the feature as designed, with no change to a decision or a rule of this ADR. On the same day, the review of this ADR changed point 9 to name each condition of the collect, and we added point 14. The result is within the second limit, so the check gives no reason for a limit on the rate of the read.
 
 ## Considered options
 
@@ -70,8 +71,9 @@ These are out of scope of this decision:
 
 ## Consequences
 
-* A filled square can change when the Run is collected. An N/A in a Control Run can make a result not count, and the Run can end Incomplete.
-* While a Run is open, each status call of the Loop owner makes three more list calls to Kitaru. The dashboard calls every 4 s.
+* A filled square can change when the Run is collected, because Kitaru can have more for the session at the collect than at the read. An evaluator can write one more result for the session (ADR 0010 point 12). A second Replay of the session leaves the session with no score. An N/A is not a cause: a Provisional result already follows the rules of the collect for an N/A (point 10).
+* While a Run is open, each status call of the Loop owner makes three more list calls to Kitaru. The dashboard calls every 4 s. The list of the sessions carries the input and the reply of each session, so the read grows with the cohort. The 0.69 s of the check is for 10 sessions.
+* The read holds the lock of the Loop for longer: 0.69 s at most in the check. A cancel that finds the lock busy answers 503 with the text "Kitaru has not confirmed cancellation. Try again.", so the Loop owner can have to cancel a second time.
 * An account that is not the Loop owner sees the last stored value, which can be old.
-* With the timing of the check, the squares of the open Run stay pending for about 90% of the Run, and then fill in two or three steps of the 4 s interval. The check measured one agent, one cohort of 10 sessions and 2 evaluators.
+* With the timing of the check, the squares of the open Run stay pending for about 90% of the Run, and then fill in two or three steps of the 4 s interval. A square can fill later than that: the check timed the second evaluation of a session, and a square also needs a `completed` Replay (point 9). In one live sample, 5 sessions had both evaluations and 4 of their Replays were `completed`. The check measured one agent, one cohort of 10 sessions and 2 evaluators.
 * The feature reaches a deployment only with a release.
