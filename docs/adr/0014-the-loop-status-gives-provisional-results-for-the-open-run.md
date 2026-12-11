@@ -10,7 +10,7 @@ This ADR changes no point of [ADR 0004](0004-the-evalve-backend-holds-loop-state
 
 Under "Show runs" on the Loop page of the Evalve dashboard, a row is one Run, and a square is one session for one evaluator. The backend reads the results of a Run only after the Run is terminal in Kitaru, and then it works out the results of all sessions in one batch. Until then the Run has no result in the Loop status, and the dashboard draws no squares for it. We decided that the Loop status also gives the Provisional results of the open Run, so that the open Run shows one square for each session and evaluator from its start, and each square fills in when the result of its session is known. We chose this form because it adds one read to a call that the Loop owner already makes, and one column to the Run. It adds no channel, no background task and no rule in the dashboard.
 
-The terms Loop, Experiment, Control Experiment, Run, Replay, N/A, Incomplete, Provisional result, Loop owner, Evalve backend, Evalve MCP, Evalve dashboard and Coding agent are in `GLOSSARY.md`.
+The terms Loop, Experiment, Control Experiment, Run, Open Run, Replay, N/A, Incomplete, Provisional result, Loop owner, Evalve backend, Evalve MCP, Evalve dashboard and Coding agent are in `GLOSSARY.md`.
 
 ## Decision
 

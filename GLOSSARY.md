@@ -39,6 +39,10 @@ _Avoid_: attempt
 The condition of a Run that cannot be scored, because an evaluation is missing after an error.
 _Avoid_: failed Run, red Run
 
+**Open Run**:
+The Run of a running Loop that has no result. A Loop has at most one.
+_Avoid_: Run in flight, current Run, active Run
+
 **Verdict**:
 The pass or fail that an evaluation gives.
 _Avoid_: score, result (for the pass or fail)
