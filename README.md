@@ -586,25 +586,28 @@ Push the branch of `evalve-backend` and wait for its Check workflow. The run use
 Then run the Publish image workflow on the branch, in the checkout of `evalve-backend`:
 
 ```sh
-SHA=$(git rev-parse HEAD)
+RUN=
+IMAGE=
 newest_run() {
   gh run list --workflow publish.yml --event workflow_dispatch --commit "$SHA" \
     --limit 1 --json databaseId --jq '.[0].databaseId // empty'
 }
-LAST=$(newest_run)
-gh workflow run publish.yml --ref "$(git branch --show-current)"
-RUN=
-for attempt in $(seq 12); do
-  sleep 5
-  NEW=$(newest_run)
-  if [ -n "$NEW" ] && [ "$NEW" != "$LAST" ]; then RUN=$NEW; break; fi
-done
-gh run watch "${RUN:?The run did not start}" --exit-status
-IMAGE=$(gh run view "$RUN" --log | grep -o 'ghcr.io/evalve-app/evalve-backend@sha256:[a-f0-9]\{64\}' | head -1)
-echo "$IMAGE"
+SHA=$(git rev-parse HEAD) \
+  && LAST=$(newest_run) \
+  && gh workflow run publish.yml --ref "$(git branch --show-current)" \
+  && for attempt in $(seq 12); do
+    sleep 5
+    NEW=$(newest_run)
+    if [ -n "$NEW" ] && [ "$NEW" != "$LAST" ]; then RUN=$NEW; break; fi
+  done
+gh run watch "${RUN:?The run did not start}" --exit-status \
+  && IMAGE=$(gh run view "$RUN" --log | grep -o 'ghcr.io/evalve-app/evalve-backend@sha256:[a-f0-9]\{64\}' | head -1)
+echo "${IMAGE:?No image}"
 ```
 
 `LAST` is the newest run of the commit from before your dispatch. The loop waits up to one minute for a newer run, so it never takes an earlier run of the same commit for the new one.
+
+The block dispatches only when the lookup of `LAST` worked, and it polls only when the dispatch worked. It reads the image only after `gh run watch` reports a successful run. After each failure, `IMAGE` is empty and the last line prints an error, not an image.
 
 The workflow pushes the image with the tag `dev-<commit sha>` and makes no release. `IMAGE` is its pinned reference. The image is public, like the image of a release.
 
