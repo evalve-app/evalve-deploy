@@ -10,6 +10,8 @@ Updated on 2026-11-25 by [sc-233](https://app.shortcut.com/team-4-1/story/233): 
 
 Updated on 2026-11-28 by [sc-556](https://app.shortcut.com/team-4-1/story/556): the live AWS check confirmed the instance role's task-definition family limit and explicit deny of ECS Exec. The first consequence now names the permitted families.
 
+Updated on 2026-12-10 by [sc-729](https://app.shortcut.com/team-4-1/story/729): this note only. [ADR 0014](0014-the-loop-status-gives-provisional-results-for-the-open-run.md) adds a read of Kitaru for the Provisional results of the open Run. The read happens only on a status call of the Loop owner, so point 7 does not change.
+
 ADR 0002 said that Evalve deploys no Loop state API, because Kitaru stores all that an MVP Loop needs. The epic [01 Agent-driven Loops on AWS](https://app.shortcut.com/team-4-1/epic/26) changes that: a Teammate's coding agent runs a Loop through the Evalve MCP, and one service must own the Loop rules and keep the state between calls. Kitaru cannot hold that state. We decided to run the Evalve backend as a container on the existing EC2 host, with its own database on the PostgreSQL server of Kitaru, and with no credential of its own for Kitaru. We chose this because it adds one container and one database to the deployment, and no host, no secret and no account.
 
 The terms Loop, Experiment, Run and Evalve backend are in `GLOSSARY.md`.

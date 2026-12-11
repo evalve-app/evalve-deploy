@@ -51,6 +51,10 @@ _Avoid_: empty verdict, skipped
 An evaluator applies to a session when it gave a verdict for that session in every Run of the Control Experiment. Only a verdict of an evaluator that applies counts.
 _Avoid_: removed session, excluded session
 
+**Provisional result**:
+The result of one session in a Run that is not collected. It can change, and it decides nothing.
+_Avoid_: partial result, streamed result
+
 **Consistent pass**:
 A session that passed in every Run of an Experiment.
 
