@@ -619,10 +619,12 @@ For any other branch, the snapshot is your choice. Without it, you cannot return
 ```sh
 SNAP="evalve-$(date -u +%Y%m%d%H%M%S)-$(openssl rand -hex 6)"
 aws rds create-db-snapshot --profile evalve --region <region> --db-instance-identifier evalve \
-  --db-snapshot-identifier "$SNAP" --tags Key=ManagedBy,Value=evalve
-aws rds wait db-snapshot-available --profile evalve --region <region> --db-snapshot-identifier "$SNAP"
-echo "$SNAP"
+  --db-snapshot-identifier "$SNAP" --tags Key=ManagedBy,Value=evalve \
+  && aws rds wait db-snapshot-available --profile evalve --region <region> --db-snapshot-identifier "$SNAP" \
+  && echo "Snapshot ready: $SNAP"
 ```
+
+Each command runs only when the command before it worked. Deploy the image only after the line "Snapshot ready". With no such line, there is no snapshot that you can restore: find the cause and run the block again.
 
 Keep this snapshot ID. It has the form of a snapshot ID of `evalve down`, which `up --restore` needs. The snapshot holds the database of Kitaru and the database of the backend. It costs storage until you delete it.
 
@@ -697,11 +699,16 @@ This procedure was not run on a deployment. It follows the checks of `src/evalve
 `uv sync` makes an editable install in `.venv` of the checkout, so `.venv/bin/evalve` runs the working tree:
 
 ```sh
-git fetch && git rebase origin/main
-uv sync
-scripts/check.sh
-git status --short
-git diff origin/main
+git fetch && git rebase origin/main \
+  && uv sync \
+  && scripts/check.sh \
+  && git status --short \
+  && git diff origin/main
+```
+
+Each command runs only when the command before it worked. Continue only after the line "All local checks pass." and after you read the diff. After a failed rebase or a failed `uv sync`, an older `.venv/bin/evalve` can run a working tree that you did not check. Then apply:
+
+```sh
 .venv/bin/evalve up
 ```
 
@@ -738,7 +745,9 @@ uv run evalve-mcp setup --server https://<hostname>/evalve
 
 The package installs the CLI at the commit in `evalve-mcp/pyproject.toml`, not at your checkout of `evalve-deploy`. The Evalve MCP warns only when its major or minor version differs from the backend, so it gives no warning for a branch with the version of the release.
 
-Nothing is installed on the server, but each tool of the Evalve MCP acts on the deployment that `--server` names. `evalve_loop_start` starts a real Loop, which runs Fargate tasks and costs money. `evalve_agent_build` pushes an agent image and registers an agent version, and both stay on the deployment.
+Nothing is installed on the server, but each tool of the Evalve MCP acts on a deployment. `evalve_loop_start` starts a real Loop on the deployment that `--server` names. The Loop runs Fargate tasks and costs money.
+
+`evalve_agent_build` pushes an agent image and registers an agent version, and both stay on the deployment. It uses `--server` only when it finds no `KITARU_API_URL`. A `KITARU_API_URL` in the environment of the Evalve MCP, or in the file that `env_file` names, wins, and it can name another deployment. Before you call the tool, check that each of the two has no `KITARU_API_URL`, or the URL of the test deployment.
 
 ## Local checks
 
