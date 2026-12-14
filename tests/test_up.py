@@ -145,7 +145,7 @@ class UpTest(unittest.TestCase):
             patch.object(cli, "wait_for_backend") as self.backend_check,
             patch.object(cli.power, "deploy_dashboard") as self.deploy_dashboard,
             patch.object(cli, "wait_for_dashboard") as self.dashboard_check,
-            patch("builtins.input", side_effect=answers),
+            patch("builtins.input", side_effect=answers) as self.prompt,
             redirect_stdout(output),
             redirect_stderr(errors),
         ):
@@ -181,13 +181,14 @@ class UpTest(unittest.TestCase):
         factory.assert_called_once_with("evalve", None)
         return code, aws, apply, ready, dns, output.getvalue(), errors.getvalue()
 
-    def test_declining_cost_review_only_reads_aws(self):
+    def test_declining_deployment_confirmation_only_reads_aws(self):
         code, aws, apply, ready, _, output, _ = self.invoke(
             ["--server-type", "t3.small", "--database-class", "db.t4g.micro"],
-            ["32.50", "n"],
+            ["n"],
         )
         self.assertEqual(code, 0)
-        self.assertIn("$32.50/month", output)
+        self.prompt.assert_called_once_with(f"Apply Evalve in account {ACCOUNT}? [y/N] ")
+        self.assertIn("Deployment cancelled.", output)
         self.assertIn(ACCOUNT, output)
         aws.ensure_bucket.assert_not_called()
         aws.ensure_application_secret.assert_not_called()
@@ -202,8 +203,6 @@ class UpTest(unittest.TestCase):
                 "c7i-flex.large",
                 "--database-class",
                 "db.t4g.micro",
-                "--monthly-estimate",
-                "40",
             ],
             ["yes"],
         )
@@ -240,8 +239,6 @@ class UpTest(unittest.TestCase):
                 "t3.small",
                 "--database-class",
                 "db.t4g.micro",
-                "--monthly-estimate",
-                "35",
             ],
             ["yes"],
         )
@@ -270,8 +267,6 @@ class UpTest(unittest.TestCase):
                 "t3.small",
                 "--database-class",
                 "db.t4g.micro",
-                "--monthly-estimate",
-                "35",
             ],
             ["yes"],
             dashboard_error=EvalveError("not answering"),
@@ -285,8 +280,6 @@ class UpTest(unittest.TestCase):
         "t3.small",
         "--database-class",
         "db.t4g.micro",
-        "--monthly-estimate",
-        "35",
     ]
 
     def test_a_backend_that_does_not_start_still_gets_the_dashboard_and_fails_up(self):
@@ -344,8 +337,6 @@ class UpTest(unittest.TestCase):
                 "db.t4g.micro",
                 "--backup-retention-days",
                 "1",
-                "--monthly-estimate",
-                "36",
             ],
             ["yes"],
         )
@@ -360,8 +351,6 @@ class UpTest(unittest.TestCase):
                 "t3.small",
                 "--database-class",
                 "db.t4g.micro",
-                "--monthly-estimate",
-                "35",
             ],
             ["y"],
             caller_account="999999999999",
@@ -383,7 +372,7 @@ class UpTest(unittest.TestCase):
             },
         }
         code, aws, apply, _, dns, _, _ = self.invoke(
-            ["--domain", "evalve.example.com", "--monthly-estimate", "35"],
+            ["--domain", "evalve.example.com"],
             ["yes"],
             existing=existing,
         )
@@ -418,7 +407,7 @@ class UpTest(unittest.TestCase):
             deployment["backend_image_pinned"] = pinned
         with patch.object(cli.power, "instance_state", return_value="running"):
             return self.invoke(
-                [*args, "--monthly-estimate", "35"],
+                args,
                 ["yes"],
                 existing={"instance_id": "i-0123", "deployment": deployment},
             )
@@ -430,8 +419,6 @@ class UpTest(unittest.TestCase):
                 "t3.small",
                 "--database-class",
                 "db.t4g.micro",
-                "--monthly-estimate",
-                "35",
             ],
             ["yes"],
         )
@@ -451,7 +438,7 @@ class UpTest(unittest.TestCase):
         }
         with patch.object(cli.power, "instance_state", return_value="running"):
             code, aws, apply, _, _, _, _ = self.invoke(
-                ["--monthly-estimate", "35"],
+                [],
                 ["yes"],
                 existing={"instance_id": "i-0123", "deployment": deployment},
             )
@@ -473,7 +460,7 @@ class UpTest(unittest.TestCase):
                     deployment["backend_secret_arn"] = saved
                 with patch.object(cli.power, "instance_state", return_value="running"):
                     code, aws, apply, _, _, _, _ = self.invoke(
-                        ["--monthly-estimate", "35"],
+                        [],
                         ["yes"],
                         existing={"instance_id": "i-0123", "deployment": deployment},
                     )
@@ -568,8 +555,6 @@ class UpTest(unittest.TestCase):
                 "t3.small",
                 "--database-class",
                 "db.t4g.micro",
-                "--monthly-estimate",
-                "35",
             ],
             ["yes"],
         )
@@ -629,8 +614,6 @@ class UpTest(unittest.TestCase):
                 "db.t4g.micro",
                 "--backend-image",
                 self.BACKEND,
-                "--monthly-estimate",
-                "35",
             ],
             ["yes"],
         )
@@ -690,7 +673,7 @@ class UpTest(unittest.TestCase):
     def test_up_warns_about_an_existing_repository_with_mutable_tags(self):
         with patch.object(cli.power, "instance_state", return_value="running"):
             code, _, apply, _, _, output, _ = self.invoke(
-                ["--monthly-estimate", "35"],
+                [],
                 ["yes"],
                 existing=self.with_ports(None),
                 immutable_repository=False,
@@ -715,7 +698,7 @@ class UpTest(unittest.TestCase):
     def applied_ports(self, args, saved):
         with patch.object(cli.power, "instance_state", return_value="running"):
             code, _, apply, _, _, _, errors = self.invoke(
-                [*args, "--monthly-estimate", "35"],
+                args,
                 ["yes"],
                 existing=self.with_ports(saved),
             )

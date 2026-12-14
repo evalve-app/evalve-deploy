@@ -32,7 +32,7 @@ S3 requests and stored state, retained snapshot storage above the RDS allowance,
 
 ```sh
 evalve up --region us-east-1 --server-type t3.small --database-class db.t4g.micro \
-  --backup-retention-days 1 --monthly-estimate 36.27
+  --backup-retention-days 1
 ```
 
 Use one day of automated RDS backup retention for this Free plan pilot. The pilot account rejected the seven-day team default. Manual snapshots created by `evalve down` are separate from the automated backup retention setting.
@@ -49,7 +49,7 @@ At the prompt, approve only after the displayed account, region, backup retentio
 | Check | Pass condition |
 | --- | --- |
 | `evalve stop`, then `evalve start` | The same HTTPS address and dashboard address return, and the pilot login, key, and trace still work. |
-| Optional custom hostname | Point the A records of `<hostname>` and `dashboard.<hostname>` at the existing Elastic IP, then run `evalve up --region us-east-1 --domain <hostname> --monthly-estimate 36.27`. The custom HTTPS address serves the same trace, and `https://dashboard.<hostname>` serves the dashboard. This check needs a DNS name you control. |
+| Optional custom hostname | Point the A records of `<hostname>` and `dashboard.<hostname>` at the existing Elastic IP, then run `evalve up --region us-east-1 --domain <hostname>`. The custom HTTPS address serves the same trace, and `https://dashboard.<hostname>` serves the dashboard. This check needs a DNS name you control. |
 | `evalve down` | The CLI prints a verified snapshot ID and restore command. The EC2 instance, RDS instance, and Elastic IP are removed. The snapshot, application secret, and S3 state bucket remain. |
 | `evalve up --restore <snapshot-id>` | A new HTTPS address comes up, with the dashboard at `dashboard.<new hostname>` and no other command. The original teammate login and API key still authenticate, and the original session ID and trace payloads match. |
 | Finish the pilot | Run `evalve down` again when testing is complete. Note the retained snapshots and any ongoing storage or secret charges. |
