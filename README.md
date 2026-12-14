@@ -42,7 +42,7 @@ Review the monthly cost for the selected region and instance sizes before the pi
 evalve up --server-type t3.small --database-class db.t4g.micro --backup-retention-days 1
 ```
 
-The sizes above are examples. Use one day of automated RDS backup retention for the Free plan pilot. A new team deployment defaults to seven days. `up` prompts for your estimate in USD before credits and shows the account, region, resources, and estimate for confirmation. It sets up the private, versioned S3 state bucket on the first run. When HTTPS is ready, `up` prints the Bundled dashboard URL and the Evalve dashboard URL.
+The sizes above are examples. Use one day of automated RDS backup retention for the Free plan pilot. A new team deployment defaults to seven days. `up` shows the account, region, and resources before asking you to confirm the deployment. It sets up the private, versioned S3 state bucket on the first run. When HTTPS is ready, `up` prints the Bundled dashboard URL and the Evalve dashboard URL.
 
 Run `evalve credentials` with the same AWS profile and region to print the `default` username and bootstrap password in your terminal. If you changed the password in Kitaru, use your current password.
 

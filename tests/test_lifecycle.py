@@ -783,9 +783,7 @@ class RestoreTest(unittest.TestCase):
                         side_effect=EvalveError("not ready") if failing == "dashboard" else None,
                     ),
                 ):
-                    code = cli.main(
-                        ["up", "--restore", SNAPSHOT, "--monthly-estimate", "35.00"]
-                    )
+                    code = cli.main(["up", "--restore", SNAPSHOT])
                 variables = apply.call_args.args[2]
                 self.assertEqual(variables["snapshot_id"], SNAPSHOT)
                 self.assertEqual(variables["application_secret_version"], VERSION)

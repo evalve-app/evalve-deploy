@@ -9,7 +9,6 @@ import shutil
 import socket
 import subprocess
 import sys
-from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
@@ -20,22 +19,13 @@ from evalve.readiness import wait_for_backend, wait_for_dashboard, wait_for_kita
 # Bump this to the digest of each evalve-backend release. Deployments that
 DEFAULT_BACKEND_IMAGE = (
     "ghcr.io/evalve-app/evalve-backend@sha256:"
-    "dd66796e754853fd2970ca392b4492c76a1c64080711c76e9509da5b169c4cac"  # v0.11.0
+    "8902ec0e513786c1fcb17da265594a8d6ba4bf14598fe676e406cb7af309844b"  # v0.12.0
 )
 # Bump both to a new evalve-ui release. Its Release workflow summary prints them.
 DEFAULT_DASHBOARD_URL = (
-    "https://github.com/evalve-app/evalve-ui/releases/download/v0.7.0/dashboard.tgz"
+    "https://github.com/evalve-app/evalve-ui/releases/download/v0.9.0/dashboard.tgz"
 )
-DEFAULT_DASHBOARD_SHA256 = "bcbb24c4039ab910bb065f49a08722e9220bc67696e2ab8c32716dd467b2ac60"
-
-
-def monthly_estimate(value: str) -> Decimal:
-    value = value.strip()
-    if not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?", value) or Decimal(value) <= 0:
-        raise argparse.ArgumentTypeError(
-            "Enter a positive monthly estimate in USD before credits, such as 32.50."
-        )
-    return Decimal(value)
+DEFAULT_DASHBOARD_SHA256 = "bbba8e1a781d73da7edda661fb8866c8f451975b2027f2167cf6ea7d89c4fd26"
 
 
 def hostname(value: str) -> str:
@@ -191,11 +181,6 @@ def parser() -> argparse.ArgumentParser:
         help="Remove the extra ports of the Loop task. Without either flag, up keeps "
         "the saved list.",
     )
-    up.add_argument(
-        "--monthly-estimate",
-        type=monthly_estimate,
-        help="Reviewed AWS estimate in USD before credits.",
-    )
     return result
 
 
@@ -321,17 +306,6 @@ def up(args: argparse.Namespace) -> None:
                 )
             elif backend != saved_backend:
                 print("The new backend image restarts only the backend container.")
-        estimate = args.monthly_estimate
-        if estimate is None:
-            print(
-                "Include compute, storage, the Elastic IP, backups, secrets, and S3 in the estimate."
-            )
-            estimate = monthly_estimate(
-                input("Reviewed monthly AWS estimate in USD before credits: ")
-            )
-        print(
-            f"Operator estimate: ${estimate:,.2f}/month before credits or allowances."
-        )
         if input(
             f"Apply Evalve in account {aws.account}? [y/N] "
         ).strip().lower() not in {"y", "yes"}:
