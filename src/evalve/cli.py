@@ -23,9 +23,9 @@ DEFAULT_BACKEND_IMAGE = (
 )
 # Bump both to a new evalve-ui release. Its Release workflow summary prints them.
 DEFAULT_DASHBOARD_URL = (
-    "https://github.com/evalve-app/evalve-ui/releases/download/v0.9.0/dashboard.tgz"
+    "https://github.com/evalve-app/evalve-ui/releases/download/v0.9.1/dashboard.tgz"
 )
-DEFAULT_DASHBOARD_SHA256 = "bbba8e1a781d73da7edda661fb8866c8f451975b2027f2167cf6ea7d89c4fd26"
+DEFAULT_DASHBOARD_SHA256 = "fe925e718837939f1da0490d833eb93917ba0d5fb70ab6ebe315947a0dede29b"
 
 
 def hostname(value: str) -> str:
