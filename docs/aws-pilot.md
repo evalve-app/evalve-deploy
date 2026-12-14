@@ -37,7 +37,7 @@ evalve up --region us-east-1 --server-type t3.small --database-class db.t4g.micr
 
 Use one day of automated RDS backup retention for this Free plan pilot. The pilot account rejected the seven-day team default. Manual snapshots created by `evalve down` are separate from the automated backup retention setting.
 
-At the prompt, approve only after the displayed account, region, backup retention, and estimate match the pilot review. `up` prints the HTTPS address when Kitaru passes its database and authentication checks, and the Evalve dashboard address `https://dashboard.<hostname>` when the dashboard answers.
+Complete the [account and cost review](#account-and-cost-review) before deploying. At the prompt, confirm that the displayed account, region, and backup retention match the pilot settings before approving. `up` prints the HTTPS address when Kitaru passes its database and authentication checks, and the Evalve dashboard address `https://dashboard.<hostname>` when the dashboard answers.
 
 1. Run `evalve credentials --profile evalve --region us-east-1`, then use the displayed bootstrap login at the HTTPS address.
 2. Open **Settings → Members → Create User**, enter a pilot username, select **Invite User**, and copy the invitation link. Share the link and the Evalve dashboard address directly with the pilot teammate, along with the [teammate quickstart](team-quickstart.md).
@@ -54,7 +54,7 @@ At the prompt, approve only after the displayed account, region, backup retentio
 | `evalve up --restore <snapshot-id>` | A new HTTPS address comes up, with the dashboard at `dashboard.<new hostname>` and no other command. The original teammate login and API key still authenticate, and the original session ID and trace payloads match. |
 | Finish the pilot | Run `evalve down` again when testing is complete. Note the retained snapshots and any ongoing storage or secret charges. |
 
-Pass `--region us-east-1` to lifecycle commands when the profile has no default region. Use the exact restore command printed by `down`, and review the displayed cost again before confirming the restore.
+Pass `--region us-east-1` to lifecycle commands when the profile has no default region. Revisit the [account and cost review](#account-and-cost-review) for the resources the restore will provision. Use the exact restore command printed by `down`.
 
 ## Release and handoff
 
